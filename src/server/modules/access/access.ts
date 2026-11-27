@@ -16,9 +16,11 @@ import {
 } from "../domains/service/domain.service.js";
 import {
   DocumentError,
+  Permission,
   canEditDocument,
   canReadDocument,
   makeDomainAccessInfo,
+  validateDomainPermission,
 } from "./access-control.js";
 import { canAccessGraph, type DomainAccess } from "./domain-access.js";
 
@@ -268,4 +270,41 @@ function loadDocInDomain(visitorId: string | null, domainId: string, documentId:
     domain?.permission ?? "public",
   );
   return { row, domainInfo };
+}
+
+/**
+ * 文档权限档是否允许挂在该域上（创建/改 permission 时用）。
+ * 业务只传 domainId + 档位，不查域、不碰 domain.permission 字符串。
+ */
+export function assertDocPermissionAllowed(
+  domainId: string,
+  docPermission: number,
+): void {
+  const domain = getDomainById(domainId);
+  if (!domain) {
+    throw new DocumentError("DOMAIN_NOT_FOUND", "工作空间不存在", 404);
+  }
+  if (!validateDomainPermission(domain.permission, docPermission)) {
+    throw new DocumentError(
+      "INVALID_PERMISSION",
+      `工作空间类型"${domain.permission}"不允许权限值 ${docPermission}`,
+      400,
+    );
+  }
+}
+
+/**
+ * 新建文档/目录时的默认权限档（个人域 PRIVATE；restricted→DOMAIN_READ；其余 PUBLIC_READ）。
+ */
+export function defaultDocPermission(
+  domainId: string,
+  actorVisitorId: string,
+): number {
+  const domain = getDomainById(domainId);
+  if (!domain) {
+    throw new DocumentError("DOMAIN_NOT_FOUND", "工作空间不存在", 404);
+  }
+  if (domainId === actorVisitorId) return Permission.PRIVATE;
+  if (domain.permission === "restricted") return Permission.DOMAIN_READ;
+  return Permission.PUBLIC_READ;
 }

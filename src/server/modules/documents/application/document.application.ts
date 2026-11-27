@@ -46,16 +46,14 @@ import {
   isDomainMember,
 } from "../../domains/service/domain.service.js";
 import {
+  assertDocPermissionAllowed,
   canEnterDomain,
   canFullyAccessDomain,
   canRead,
   canWrite,
+  defaultDocPermission,
 } from "../../access/access.js";
-import {
-  DocumentError,
-  Permission,
-  validateDomainPermission,
-} from "../../access/access-control.js";
+import { DocumentError } from "../../access/access-control.js";
 import {
   findAuditById,
   insertAuditLog,
@@ -285,10 +283,15 @@ export function createDocument(params: {
   const cfg = getConfig();
   const domainId = params.domainId?.trim() || cfg.defaultDomainId;
 
-  const domainRow = getDomainById(domainId);
-  if (!domainRow) {
-    throw new DocumentError("DOMAIN_NOT_FOUND", "工作空间不存在", 404);
+  // 顺带确认域存在（缺域 → 404，避免 canFullyAccess 先变成 403）
+  let permission: number;
+  if (params.permission !== undefined) {
+    assertDocPermissionAllowed(domainId, params.permission);
+    permission = params.permission;
+  } else {
+    permission = defaultDocPermission(domainId, params.actorVisitorId);
   }
+
   if (!canFullyAccessDomain(params.actorVisitorId, domainId)) {
     throw new DocumentError("FORBIDDEN", "无权在该工作空间创建文档", 403);
   }
@@ -328,27 +331,6 @@ export function createDocument(params: {
 
   if (fileType === FILE_TYPE.JOB) {
     content = ensureJobFileContent(content, documentId);
-  }
-
-  const defaultPermission =
-    domainId === params.actorVisitorId
-      ? Permission.PRIVATE
-      : domainRow.permission === "restricted"
-        ? Permission.DOMAIN_READ
-        : Permission.PUBLIC_READ;
-
-  let permission: number;
-  if (params.permission !== undefined) {
-    if (!validateDomainPermission(domainRow.permission, params.permission)) {
-      throw new DocumentError(
-        "INVALID_PERMISSION",
-        `工作空间类型"${domainRow.permission}"不允许权限值 ${params.permission}`,
-        400,
-      );
-    }
-    permission = params.permission;
-  } else {
-    permission = defaultPermission;
   }
 
   // 磁盘路径现在自动带上 {domain_id}/ 前缀
@@ -524,21 +506,12 @@ export function updateDocument(params: {
       ? params.content
       : normalizeDocumentContent(params.content, params.contentFormat);
 
-  const domain = getDomainById(row.domain_id);
-  const domainPermission = domain?.permission ?? "public";
   if (!canWrite(params.actorVisitorId, row.domain_id, params.documentId)) {
     throw new DocumentError("FORBIDDEN", "无权编辑此文档", 403);
   }
 
-  if (
-    params.permission !== undefined &&
-    !validateDomainPermission(domainPermission, params.permission)
-  ) {
-    throw new DocumentError(
-      "INVALID_PERMISSION",
-      `工作空间类型"${domainPermission}"不允许权限值 ${params.permission}`,
-      400,
-    );
+  if (params.permission !== undefined) {
+    assertDocPermissionAllowed(row.domain_id, params.permission);
   }
 
   const displayName = params.displayName?.trim() || row.display_name;

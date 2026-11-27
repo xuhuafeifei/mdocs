@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { getDb } from "../../../infra/db/connection.js";
-import { getDomainById } from "../../domains/service/domain.service.js";
 import {
   countChildrenByParent,
   deleteDocument,
@@ -8,12 +7,12 @@ import {
   findDocumentByPath,
   insertDocument,
 } from "../service/document.service.js";
-import { canFullyAccessDomain } from "../../access/access.js";
 import {
-  DocumentError,
-  Permission,
-  validateDomainPermission,
-} from "../../access/access-control.js";
+  assertDocPermissionAllowed,
+  canFullyAccessDomain,
+  defaultDocPermission,
+} from "../../access/access.js";
+import { DocumentError } from "../../access/access-control.js";
 import { insertAuditLog } from "../service/audit.service.js";
 import { folderDescPathForFolder } from "../../../../shared/folderDesc.js";
 import { normalisePathSegmentForStorage } from "../../../../shared/storagePath.js";
@@ -37,9 +36,12 @@ export function createFolder(params: {
   const domainId = params.domainId?.trim() || cfg.defaultDomainId;
   const db = getDb();
 
-  const domainRow = getDomainById(domainId);
-  if (!domainRow) {
-    throw new DocumentError("DOMAIN_NOT_FOUND", "工作空间不存在", 404);
+  let permission: number;
+  if (params.permission !== undefined) {
+    assertDocPermissionAllowed(domainId, params.permission);
+    permission = params.permission;
+  } else {
+    permission = defaultDocPermission(domainId, params.actorVisitorId);
   }
 
   if (!canFullyAccessDomain(params.actorVisitorId, domainId)) {
@@ -72,23 +74,6 @@ export function createFolder(params: {
 
   const folderId = randomUUID();
   const now = new Date().toISOString();
-
-  const defaultPermission =
-    domainId === params.actorVisitorId
-      ? Permission.PRIVATE
-      : domainRow.permission === "restricted"
-        ? Permission.DOMAIN_READ
-        : Permission.PUBLIC_READ;
-
-  let permission: number;
-  if (params.permission !== undefined) {
-    if (!validateDomainPermission(domainRow.permission, params.permission)) {
-      throw new DocumentError("INVALID_PERMISSION", `工作空间类型不允许该权限值`, 400);
-    }
-    permission = params.permission;
-  } else {
-    permission = defaultPermission;
-  }
 
   const descPath = folderDescPathForFolder(normalizedPath);
   const descContent = params.description ?? `# ${name}`;
