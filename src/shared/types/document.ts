@@ -73,8 +73,8 @@ export interface VersionConflictDetails {
 export interface PublishMergeContext {
   /** 409 / 打开 merge 时的远端 tip，必须仍等于当前 head */
   remoteCommitId: string;
-  /** r_local 快照正文；格式与顶层 content 相同，由 contentFormat 统一转换 */
-  localSnapshotContent?: string;
+  /** r_local 快照正文（必填）；格式与顶层 content 相同，由 contentFormat 统一转换 */
+  localSnapshotContent: string;
   /**
    * owner 强制以本地正文为工作区（假 merge：DAG 仍双亲，blob = 本地）。
    * 非 owner 传此字段 → 403。

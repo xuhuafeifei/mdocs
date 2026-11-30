@@ -90,6 +90,7 @@ import { FILE_TYPE, isGraphFileType } from "../../../../shared/file-types.js";
 import { isFolderDescPath } from "../../../../shared/folderDesc.js";
 import { getPolicy } from "../../../../shared/file-type-policy.js";
 import { ensureJobFileContent } from "../../jobs/job-file.js";
+import { normalizeContentForWrite } from "../../file-type-abilities/normalize-content-for-write.js";
 import { getJobRuntimeSnapshot } from "../../jobs/job-run.service.js";
 import {
   deleteJobRunningDataByJobId,
@@ -492,19 +493,12 @@ export function updateDocument(params: {
   const row = findDocumentById(params.documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
 
-  // html 等 raw：不走 markdown→Lexical
-  const policy = getPolicy(row.file_type as any);
-  if (policy.writeNormalize === "raw" && params.contentFormat === "markdown") {
-    throw new DocumentError(
-      "BAD_REQUEST",
-      "raw 文档不支持 contentFormat=markdown",
-      400,
-    );
-  }
-  const content =
-    policy.writeNormalize === "raw"
-      ? params.content
-      : normalizeDocumentContent(params.content, params.contentFormat);
+  const content = normalizeContentForWrite(
+    row.file_type,
+    params.content,
+    params.contentFormat,
+    { documentId: row.document_id },
+  );
 
   if (!canWrite(params.actorVisitorId, row.domain_id, params.documentId)) {
     throw new DocumentError("FORBIDDEN", "无权编辑此文档", 403);
@@ -524,7 +518,7 @@ export function updateDocument(params: {
     source: params.source,
   });
 
-  // 冲突解决后的合并发布：插 r_local + 双父 merge 节点
+  let published: PublishWriteResult;
   if (mergeCtx) {
     if (!localBaseCommitId) {
       throw new DocumentError(
@@ -536,18 +530,16 @@ export function updateDocument(params: {
     if (mergeCtx.forceLocal === true && row.owner_visitor_id !== params.actorVisitorId) {
       throw new DocumentError("FORBIDDEN", "仅文档所有者可以强制覆盖", 403);
     }
-    const localSnapshotContent =
-      mergeCtx.localSnapshotContent !== undefined
-        ? policy.writeNormalize === "raw"
-          ? mergeCtx.localSnapshotContent
-          : normalizeDocumentContent(mergeCtx.localSnapshotContent, params.contentFormat)
-        : undefined;
-    const mergeContent =
-      mergeCtx.forceLocal === true ? (localSnapshotContent ?? content) : content;
-    return publishMergeDocument({
+    const localSnapshotContent = normalizeContentForWrite(
+      row.file_type,
+      mergeCtx.localSnapshotContent,
+      params.contentFormat,
+      { documentId: row.document_id },
+    );
+    published = publishMergeDocument({
       row,
       actorVisitorId: params.actorVisitorId,
-      content: mergeContent,
+      content: mergeCtx.forceLocal === true ? localSnapshotContent : content,
       displayName,
       permission: params.permission,
       localBaseCommitId,
@@ -557,48 +549,22 @@ export function updateDocument(params: {
       message: publishMeta.message,
       source: publishMeta.source,
     });
+  } else {
+    published = publishLinearDocument({
+      row,
+      actorVisitorId: params.actorVisitorId,
+      content,
+      displayName,
+      permission: params.permission,
+      localBaseCommitId,
+      now,
+      message: publishMeta.message,
+      source: publishMeta.source,
+    });
   }
 
-  // 普通线性发布：客户端 base 必须等于当前 head（未传 version 则跳过校验）
-  assertNoVersionConflict(row, localBaseCommitId);
-
-  const write = writeDocument(row.domain_id, row.relative_path, content);
-  const commitId = randomUUID();
-  const blob = writeCommitBlob(write.contentHash, content);
-
-  runInTransaction(() => {
-    updateDocumentContent({...row, display_name: displayName, content_hash: write.contentHash, updated_by: params.actorVisitorId, updated_at: now, permission: params.permission ?? row.permission, });
-    insertCommit(toDocumentCommitsRow({
-        commitId,
-        documentId: row.document_id,
-        contentHash: write.contentHash,
-        blobRef: blob.blobRef,
-        actorVisitorId: params.actorVisitorId,
-        createdAt: now,
-        message: publishMeta.message,
-        source: publishMeta.source,
-      }), );
-    // 有上一版 head 时挂一条父边（fast-forward）
-    if (row.head_commit_id) {
-      insertCommitParent({
-        child_commit_id: commitId,
-        parent_commit_id: row.head_commit_id,
-      });
-    }
-    updateDocumentHeadCommit({...row, head_commit_id: commitId, updated_by: params.actorVisitorId, updated_at: now, });
-    insertAuditLog({
-      id: null,
-      actor_visitor_id: params.actorVisitorId,
-      action: "document.update",
-      target_type: "document",
-      target_id: row.document_id,
-      metadata_json: JSON.stringify({ bytes: write.bytes }),
-      created_at: now,
-    });
-  });
-
+  // 写后副作用 + 返回最新 Detail（线性 / merge 共用）
   scheduleFtsIfNeeded(row.file_type, row.document_id);
-
   scheduleGraphIfExtractable(row.file_type, () =>
     onArticlePublished({
       domainId: row.domain_id,
@@ -606,10 +572,6 @@ export function updateDocument(params: {
       parentId: row.parent_id,
     }),
   );
-
-  // 写后直接返回最新 DocumentDetail（而非要求前端再 GET）：
-  // 1) 降低竞争态：避免 PUT 与后续 GET 间隙被他人再次推进 head；
-  // 2) 单一真相：以后端实际落库结果为准（权限、head、invite 派生字段等）。
   const invitedEdit = resolveInvitedEditFlag(row, params.actorVisitorId);
   const domainMemberWrite = resolveDomainMemberWriteFlag(
     row,
@@ -617,13 +579,13 @@ export function updateDocument(params: {
   );
   return toDocumentDetail(row, {
     displayName,
-    content,
-    contentHash: write.contentHash,
+    content: published.content,
+    contentHash: published.contentHash,
     updatedBy: params.actorVisitorId,
     updatedAt: now,
     permission:
       params.permission !== undefined ? params.permission : row.permission,
-    headCommitId: commitId,
+    headCommitId: published.headCommitId,
     invitedEdit,
     domainMemberWrite,
   });
@@ -1620,6 +1582,65 @@ function assertNoVersionConflict(
   throwVersionConflict(row, content, contentHash);
 }
 
+type PublishWriteResult = {
+  content: string;
+  contentHash: string;
+  headCommitId: string;
+};
+
+/** 线性发布：工作区 + 单 commit（可选挂旧 head 父边）。 */
+function publishLinearDocument(params: {
+  row: Documents;
+  actorVisitorId: string;
+  content: string;
+  displayName: string;
+  permission?: number;
+  localBaseCommitId?: string;
+  now: string;
+  message: string;
+  source: PublishSource;
+}): PublishWriteResult {
+  const { row, actorVisitorId, content, displayName, now, message, source } = params;
+
+  assertNoVersionConflict(row, params.localBaseCommitId);
+
+  const write = writeDocument(row.domain_id, row.relative_path, content);
+  const commitId = randomUUID();
+  const blob = writeCommitBlob(write.contentHash, content);
+
+  runInTransaction(() => {
+    updateDocumentContent({...row, display_name: displayName, content_hash: write.contentHash, updated_by: actorVisitorId, updated_at: now, permission: params.permission ?? row.permission, });
+    insertCommit(toDocumentCommitsRow({
+        commitId,
+        documentId: row.document_id,
+        contentHash: write.contentHash,
+        blobRef: blob.blobRef,
+        actorVisitorId,
+        createdAt: now,
+        message,
+        source,
+      }), );
+    if (row.head_commit_id) {
+      insertCommitParent({
+        child_commit_id: commitId,
+        parent_commit_id: row.head_commit_id,
+      });
+    }
+    updateDocumentHeadCommit({...row, head_commit_id: commitId, updated_by: actorVisitorId, updated_at: now, });
+    insertAuditLog({
+      id: null,
+      actor_visitor_id: actorVisitorId,
+      action: "document.update",
+      target_type: "document",
+      target_id: row.document_id,
+      metadata_json: JSON.stringify({ bytes: write.bytes }),
+      created_at: now,
+    });
+  });
+
+  return { content, contentHash: write.contentHash, headCommitId: commitId };
+}
+
 /**
  * 合并发布（用户在浏览器合稿后，PUT version.merge）。
  *
@@ -1644,12 +1665,12 @@ function publishMergeDocument(params: {
   permission?: number;
   localBaseCommitId: string;
   remoteCommitId: string;
-  /** 已按 contentFormat 转换后的本地快照；未传则用 content */
-  localSnapshotContent?: string;
+  /** 已按 contentFormat 转换后的本地快照（merge 必填） */
+  localSnapshotContent: string;
   now: string;
   message: string;
   source: PublishSource;
-}): DocumentDetail {
+}): PublishWriteResult {
   const { row, actorVisitorId, content, displayName, now, message, source } = params;
 
   // 如果row.head_commit_id为空大概率是因为旧客户文章没有commit_id, 不能走conflict merge逻辑
@@ -1670,7 +1691,7 @@ function publishMergeDocument(params: {
   assertMergeFork(params.localBaseCommitId, params.remoteCommitId);
 
   // 写盘：工作区 + 两份历史快照（r_local 支 / merge 结果）
-  const localContent = params.localSnapshotContent ?? content;
+  const localContent = params.localSnapshotContent;
   const localHash = sha256(Buffer.from(localContent, "utf8"));
   const write = writeDocument(row.domain_id, row.relative_path, content); // 当前 .md = 合成稿
   const localWrite = writeCommitBlob(localHash, localContent); // r_local 快照
@@ -1747,33 +1768,7 @@ function publishMergeDocument(params: {
     });
   });
 
-  scheduleFtsIfNeeded(row.file_type, row.document_id);
-
-  scheduleGraphIfExtractable(row.file_type, () =>
-    onArticlePublished({
-      domainId: row.domain_id,
-      documentId: row.document_id,
-      parentId: row.parent_id,
-    }),
-  );
-
-  // merge 发布同样采用“写后即返回最新资源”：
-  // - 避免前端二次查询引入时序偏差；
-  // - 确保 UI 使用服务端合并后的最终状态作为唯一真相。
-  const invitedEdit = resolveInvitedEditFlag(row, actorVisitorId);
-  const domainMemberWrite = resolveDomainMemberWriteFlag(row, actorVisitorId);
-  return toDocumentDetail(row, {
-    displayName,
-    content,
-    contentHash: write.contentHash,
-    updatedBy: actorVisitorId,
-    updatedAt: now,
-    permission:
-      params.permission !== undefined ? params.permission : row.permission,
-    headCommitId: mergeCommitId,
-    invitedEdit,
-    domainMemberWrite,
-  });
+  return { content, contentHash: write.contentHash, headCommitId: mergeCommitId };
 }
 
 function deriveDisplayName(
@@ -1784,14 +1779,6 @@ function deriveDisplayName(
   if (t) return t.slice(0, 200);
   const base = relativePath.split("/").pop() ?? relativePath;
   return base.replace(/\.md$/i, "") || relativePath;
-}
-
-/** 将请求正文统一转为落盘格式（Lexical JSON 字符串）。 */
-function normalizeDocumentContent(
-  content: string,
-  contentFormat?: "markdown" | "lexical",
-): string {
-  return contentFormat === "markdown" ? markdownToLexicalJson(content) : content;
 }
 
 function resolveInvitedEditFlag(

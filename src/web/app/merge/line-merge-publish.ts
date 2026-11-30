@@ -24,7 +24,7 @@ export type LineMergePublishDeps = {
         localBaseCommitId?: string;
         merge?: {
           remoteCommitId: string;
-          localSnapshotContent?: string;
+          localSnapshotContent: string;
         };
       };
     },

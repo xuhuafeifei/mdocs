@@ -21,7 +21,6 @@ import {
   removeFolder,
   restoreDocumentFromAudit,
   restoreDocumentVersion,
-  updateDocument,
 } from "./document.application.js";
 import { suggestCommitMessage } from "../suggest-commit-message.js";
 import { suggestDocumentMerge } from "../ai-merge.service.js";
@@ -147,33 +146,6 @@ export function moveDoc(params: {
   parentId: string | null;
 }) {
   return moveDocument(params);
-}
-
-export type UpdateDocResult =
-  | { kind: "merge" }
-  | { kind: "doc"; doc: ReturnType<typeof updateDocument> };
-
-export function updateDoc(params: {
-  actorVisitorId: string;
-  documentId: string;
-  content: string;
-  displayName?: string;
-  permission?: number;
-  contentFormat?: "markdown";
-  version?: {
-    localBaseCommitId?: string;
-    merge?: {
-      remoteCommitId: string;
-      localSnapshotContent?: string;
-      forceLocal?: true;
-    };
-  };
-  message?: string;
-  source?: "auto" | "manual" | "agent" | "cli";
-}): UpdateDocResult {
-  const doc = updateDocument(params);
-  if (params.version?.merge) return { kind: "merge" };
-  return { kind: "doc", doc };
 }
 
 export function deleteDoc(actorVisitorId: string, documentId: string): void {

@@ -25,6 +25,7 @@ import {
 } from "../../../nest/guards/document-access.guard.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
 import * as docs from "../application/documents.application.js";
+import { updateDocument } from "../application/document.application.js";
 import { ConvertDocumentRequest } from "../request/convert-document.request.js";
 import { CreateDocumentRequest } from "../request/create-document.request.js";
 import { EmbeddingIndexRequest } from "../request/embedding-index.request.js";
@@ -239,39 +240,23 @@ export class DocumentsController {
     @Body() body: UpdateDocumentRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const version = body.version
-      ? {
-          localBaseCommitId: body.version.localBaseCommitId,
-          merge: body.version.merge
-            ? {
-                remoteCommitId: body.version.merge.remoteCommitId,
-                localSnapshotContent: body.version.merge.localSnapshotContent,
-                forceLocal:
-                  body.version.merge.forceLocal === true
-                    ? (true as const)
-                    : undefined,
-              }
-            : undefined,
-        }
-      : undefined;
-
-    const result = docs.updateDoc({
+    const doc = updateDocument({
       actorVisitorId: visitorId,
       documentId,
       content: body.content,
       displayName: body.displayName,
       permission: body.permission,
-      contentFormat: body.contentFormat === "markdown" ? "markdown" : undefined,
-      version,
+      contentFormat: body.contentFormat,
+      version: body.version,
       message: body.message,
       source: body.source,
     });
 
-    if (result.kind === "merge") {
+    if (body.version?.merge) {
       res.status(HttpStatus.NO_CONTENT);
       return;
     }
-    return result.doc;
+    return doc;
   }
 
   @Post(":documentId/suggest-commit-message")

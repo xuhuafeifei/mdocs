@@ -23,7 +23,7 @@ export type SheetWholePublishDeps = {
         localBaseCommitId?: string;
         merge?: {
           remoteCommitId: string;
-          localSnapshotContent?: string;
+          localSnapshotContent: string;
         };
       };
     },

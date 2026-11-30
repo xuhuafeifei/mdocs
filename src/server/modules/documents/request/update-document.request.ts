@@ -12,9 +12,9 @@ class PublishMergeRequest {
   @IsString()
   remoteCommitId!: string;
 
-  @IsOptional()
+  /** merge 必填：r_local 快照；禁止省略 / null */
   @IsString()
-  localSnapshotContent?: string;
+  localSnapshotContent!: string;
 
   @IsOptional()
   @IsBoolean()
