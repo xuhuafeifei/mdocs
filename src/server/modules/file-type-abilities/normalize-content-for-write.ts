@@ -5,6 +5,11 @@
  */
 import { DocumentError } from "../access/access-control.js";
 import { markdownToLexicalJson } from "../documents/utils/markdown-to-lexical.js";
+import { ensureJobFileContent } from "../jobs/job-file.js";
+import {
+  createEmptySheetDocument,
+  serializeSheetDocument,
+} from "../../../shared/sheetDocument.js";
 import { FILE_TYPE } from "../../../shared/file-types.js";
 
 export type WriteContentFormat = "markdown" | "lexical";
@@ -57,20 +62,34 @@ function normalizeHtml(
   return rejectMarkdownIfPresent(content, contentFormat);
 }
 
-/** sheet */
+/** sheet：空 → 默认空表 */
 function normalizeSheet(
   content: string,
   contentFormat?: WriteContentFormat,
 ): string {
-  return rejectMarkdownIfPresent(content, contentFormat);
+  rejectMarkdownIfPresent(content, contentFormat);
+  if (!(content?.trim())) {
+    return serializeSheetDocument(createEmptySheetDocument());
+  }
+  return content;
 }
 
-/** job（更新路径：与 raw 相同；创建补默认壳另议） */
+/** job：空/坏 JSON → 默认壳；有正文则强制 jobId = documentId */
 function normalizeJob(
   content: string,
   contentFormat?: WriteContentFormat,
+  ctx?: NormalizeWriteContext,
 ): string {
-  return rejectMarkdownIfPresent(content, contentFormat);
+  rejectMarkdownIfPresent(content, contentFormat);
+  const jobId = ctx?.documentId?.trim();
+  if (!jobId) {
+    throw new DocumentError(
+      "BAD_REQUEST",
+      "job 写前规范化需要 documentId",
+      400,
+    );
+  }
+  return ensureJobFileContent(content, jobId);
 }
 
 /** dir：空实现 */

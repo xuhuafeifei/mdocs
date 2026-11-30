@@ -83,13 +83,11 @@ import type {
   PublishVersionContext,
 } from "../../../../shared/types/document.js";
 import { getConfig } from "../../../infra/config/index.js";
-import { markdownToLexicalJson } from "../utils/markdown-to-lexical.js";
 import { lexicalJsonToMarkdown } from "../utils/lexical-to-markdown.js";
 import { extractPlainTextFromLexical } from "../utils/lexical-text.js";
 import { FILE_TYPE, isGraphFileType } from "../../../../shared/file-types.js";
 import { isFolderDescPath } from "../../../../shared/folderDesc.js";
 import { getPolicy } from "../../../../shared/file-type-policy.js";
-import { ensureJobFileContent } from "../../jobs/job-file.js";
 import { normalizeContentForWrite } from "../../file-type-abilities/normalize-content-for-write.js";
 import { getJobRuntimeSnapshot } from "../../jobs/job-run.service.js";
 import {
@@ -264,23 +262,13 @@ export function createDocument(params: {
   contentFormat?: "markdown" | "lexical";
 }): DocumentDetail {
   const fileType = params.fileType ?? FILE_TYPE.DOCUMENT;
-  const policy = getPolicy(fileType as any);
-
-  if (policy.writeNormalize === "raw" && params.contentFormat === "markdown") {
-    throw new DocumentError(
-      "BAD_REQUEST",
-      "raw 文档不支持 contentFormat=markdown",
-      400,
-    );
-  }
-
-  // html 等 raw 类型：内容原样存；md：可 markdown→Lexical
-  let content =
-    policy.writeNormalize === "raw"
-      ? params.content
-      : params.contentFormat === "markdown"
-        ? markdownToLexicalJson(params.content)
-        : params.content;
+  const documentId = randomUUID();
+  const content = normalizeContentForWrite(
+    fileType,
+    params.content,
+    params.contentFormat,
+    { documentId },
+  );
   const cfg = getConfig();
   const domainId = params.domainId?.trim() || cfg.defaultDomainId;
 
@@ -327,12 +315,7 @@ export function createDocument(params: {
   }
 
   const displayName = deriveDisplayName(params.displayName, relativePath);
-  const documentId = randomUUID();
   const now = new Date().toISOString();
-
-  if (fileType === FILE_TYPE.JOB) {
-    content = ensureJobFileContent(content, documentId);
-  }
 
   // 磁盘路径现在自动带上 {domain_id}/ 前缀
   const write = writeDocument(domainId, relativePath, content);
