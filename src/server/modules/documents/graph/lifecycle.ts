@@ -6,7 +6,7 @@ import { getDb } from "../../../infra/db/connection";
 import { findDocumentById } from "../service/document.service.js";
 import { findCommitById } from "../service/commit.service.js";
 import { readCommitBlob, readDocument } from "../../../infra/storage/file-store";
-import { extractPlainTextFromLexical } from "../lexical-text";
+import { extractPlainTextFromLexical } from "../utils/lexical-text.js";
 import {
   changeRatio,
   DEFAULT_GRAPH_DIRTY_RATIO,

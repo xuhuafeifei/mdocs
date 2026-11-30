@@ -4,7 +4,6 @@ import { getDb } from "../../../infra/db/connection.js";
 import { treeIncludeTypes } from "../../../../shared/file-type-policy.js";
 import {
   addDocumentInvite,
-  convertDocumentContent,
   createDocument,
   getDocument,
   getDocumentCommit,
@@ -22,6 +21,7 @@ import {
   restoreDocumentFromAudit,
   restoreDocumentVersion,
 } from "./document.application.js";
+import { convertDocumentContent } from "../utils/convert-content.js";
 import { suggestCommitMessage } from "../suggest-commit-message.js";
 import { suggestDocumentMerge } from "../ai-merge.service.js";
 import { suggestMergeMessage } from "../suggest-merge-message.js";

@@ -4,7 +4,7 @@
  * 对外只暴露 normalizeContentForWrite(fileType, …)。
  */
 import { DocumentError } from "../access/access-control.js";
-import { markdownToLexicalJson } from "../documents/markdown-to-lexical.js";
+import { markdownToLexicalJson } from "../documents/utils/markdown-to-lexical.js";
 import { FILE_TYPE } from "../../../shared/file-types.js";
 
 export type WriteContentFormat = "markdown" | "lexical";

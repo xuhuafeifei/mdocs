@@ -9,7 +9,7 @@ import { contentToDiffText } from "./suggest-commit-message";
 import { buildConflictMarkdownFromTexts } from "./build-conflict-markdown";
 import { suggestMergeResolutions } from "./suggest-merge-resolutions";
 import { suggestMergeMessage } from "./suggest-merge-message";
-import { lexicalJsonToMarkdown } from "./lexical-to-markdown";
+import { lexicalJsonToMarkdown } from "./utils/lexical-to-markdown.js";
 
 function toMergeText(
   content: string,

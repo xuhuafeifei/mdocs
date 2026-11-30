@@ -83,9 +83,9 @@ import type {
   PublishVersionContext,
 } from "../../../../shared/types/document.js";
 import { getConfig } from "../../../infra/config/index.js";
-import { markdownToLexicalJson } from "../markdown-to-lexical.js";
-import { lexicalJsonToMarkdown } from "../lexical-to-markdown.js";
-import { extractPlainTextFromLexical } from "../lexical-text.js";
+import { markdownToLexicalJson } from "../utils/markdown-to-lexical.js";
+import { lexicalJsonToMarkdown } from "../utils/lexical-to-markdown.js";
+import { extractPlainTextFromLexical } from "../utils/lexical-text.js";
 import { FILE_TYPE, isGraphFileType } from "../../../../shared/file-types.js";
 import { isFolderDescPath } from "../../../../shared/folderDesc.js";
 import { getPolicy } from "../../../../shared/file-type-policy.js";
@@ -1860,20 +1860,4 @@ export function getDocumentMergeContext(
   } catch {
     return { mode: "two_way", mergeBaseCommitId: null, mergeBaseContent: null };
   }
-}
-
-/** 内容格式转换（merge 发布：markdown → Lexical）。 */
-export function convertDocumentContent(params: {
-  content: string;
-  from: "markdown" | "lexical";
-  to: "markdown" | "lexical";
-}): string {
-  if (params.from === params.to) return params.content;
-  if (params.from === "markdown" && params.to === "lexical") {
-    return markdownToLexicalJson(params.content);
-  }
-  if (params.from === "lexical" && params.to === "markdown") {
-    return lexicalJsonToMarkdown(params.content);
-  }
-  throw new DocumentError("BAD_REQUEST", "unsupported conversion", 400);
 }

@@ -7,7 +7,7 @@ import { findLatestNonAutoCommit } from "./service/commit.service.js";
 import { DocumentError } from "../access/access-control";
 import { readCommitBlob } from "../../infra/storage/file-store";
 import { getVisitorAgentConfig } from "../agent/Config/config";
-import { lexicalJsonToMarkdown } from "./lexical-to-markdown";
+import { lexicalJsonToMarkdown } from "./utils/lexical-to-markdown.js";
 import { getPolicy } from "../../../shared/file-type-policy";
 import { PUBLISH_MESSAGE_MAX_LENGTH } from "../../../shared/publish-meta";
 import type { TextContent } from "@earendil-works/pi-ai";

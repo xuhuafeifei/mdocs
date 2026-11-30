@@ -6,7 +6,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { assertCanReadDocument } from "../../access/access";
 import { DocumentError } from "../../access/access-control";
 import { getDocument } from "../../documents/application/document.application.js";
-import { lexicalJsonToLexicalLines } from "../../documents/lexical-to-markdown";
+import { lexicalJsonToLexicalLines } from "../../documents/utils/lexical-to-markdown.js";
 import {
   validateBatchSlotRanges,
   type BatchSlotRange,
