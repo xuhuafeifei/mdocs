@@ -90,6 +90,7 @@ import { FILE_TYPE, isGraphFileType } from "../../../../shared/file-types.js";
 import { isFolderDescPath } from "../../../../shared/folderDesc.js";
 import { getPolicy } from "../../../../shared/file-type-policy.js";
 import { normalizeContentForWrite } from "../../file-type-abilities/normalize-content-for-write.js";
+import { normalizeFileNameForStorage } from "../../file-type-abilities/normalize-file-name.js";
 import { getJobRuntimeSnapshot } from "../../jobs/job-run.service.js";
 import {
   deleteJobRunningDataByJobId,
@@ -203,53 +204,6 @@ export function listFolderChildren(
 //  创建文档
 // ============================================================
 
-/**
- * 规范化文件名：确保文件名有效且以 .md 结尾
- */
-function normalizeFileName(fileName: string, fileType?: string): string {
-  let normalized = fileName.trim();
-
-  // 移除路径字符，只保留文件名
-  normalized = normalized.split(/[\\/]/).pop() || "untitled";
-
-  // 替换非法字符
-  normalized = normalized.replace(/[^\w\u4e00-\u9fa5\-_.]/g, "_");
-
-  // 按 fileType 确定目标后缀
-  const ext =
-    fileType === FILE_TYPE.HTML
-      ? ".html"
-      : fileType === FILE_TYPE.SHEET
-        ? ".sheet"
-        : fileType === FILE_TYPE.JOB
-          ? ".job"
-          : ".md";
-
-  // 确保以正确后缀结尾
-  const lower = normalized.toLowerCase();
-  if (
-    !lower.endsWith(".md") &&
-    !lower.endsWith(".html") &&
-    !lower.endsWith(".sheet") &&
-    !lower.endsWith(".job")
-  ) {
-    normalized += ext;
-  }
-
-  // 避免空文件名
-  const checkLower = normalized.toLowerCase();
-  if (
-    checkLower === ".md" ||
-    checkLower === ".html" ||
-    checkLower === ".sheet" ||
-    checkLower === ".job"
-  ) {
-    normalized = "untitled" + ext;
-  }
-
-  return normalized;
-}
-
 export function createDocument(params: {
   actorVisitorId: string;
   fileName: string;
@@ -288,7 +242,10 @@ export function createDocument(params: {
 
   // 自动计算 relativePath
   let relativePath: string;
-  const normalizedFileName = normalizeFileName(params.fileName, fileType);
+  const normalizedFileName = normalizeFileNameForStorage(
+    params.fileName,
+    fileType,
+  );
 
   if (!params.parentId) {
     // 没有 parentId，是域的顶层文件
@@ -1328,7 +1285,7 @@ export function renameDocument(params: {
     throw new DocumentError("BAD_REQUEST", "fileName is required", 400);
   }
 
-  const baseName = normalizeFileName(params.fileName, row.file_type);
+  const baseName = normalizeFileNameForStorage(params.fileName, row.file_type);
   const slash = row.relative_path.lastIndexOf("/");
   const newRelativePath =
     slash === -1 ? baseName : `${row.relative_path.slice(0, slash)}/${baseName}`;
