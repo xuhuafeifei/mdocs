@@ -13,6 +13,7 @@ vi.mock("../../infra/db/connection.js", () => ({
 
 import {
   assertCanEnterDomain,
+  assertCanFullyAccessDomain,
   assertCanRead,
   assertCanWrite,
   canEnterDomain,
@@ -161,5 +162,20 @@ describe("canRead / canWrite", () => {
   it("assertCanEnterDomain private 外人 → FORBIDDEN", () => {
     seed({ domainPermission: "private", docPermission: Permission.PRIVATE });
     expect(() => assertCanEnterDomain(OTHER, "d1")).toThrow(DocumentError);
+  });
+
+  it("assertCanFullyAccessDomain 缺域 → DOMAIN_NOT_FOUND", () => {
+    expect(() => assertCanFullyAccessDomain(OTHER, "missing")).toThrow(DocumentError);
+    try {
+      assertCanFullyAccessDomain(OTHER, "missing");
+    } catch (e) {
+      expect((e as DocumentError).code).toBe("DOMAIN_NOT_FOUND");
+    }
+  });
+
+  it("assertCanFullyAccessDomain private 外人 → FORBIDDEN", () => {
+    seed({ domainPermission: "private", docPermission: Permission.PRIVATE });
+    expect(() => assertCanFullyAccessDomain(OTHER, "d1")).toThrow(DocumentError);
+    expect(() => assertCanFullyAccessDomain(OWNER, "d1")).not.toThrow();
   });
 });

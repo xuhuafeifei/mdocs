@@ -165,6 +165,20 @@ export function assertCanEnterDomain(visitorId: string | null, domainId: string)
   }
 }
 
+/** 建文档/目录等：缺域 404；无协作身份 403（viaDocumentInvites 不算）。 */
+export function assertCanFullyAccessDomain(
+  visitorId: string | null,
+  domainId: string,
+): void {
+  const domain = getDomainById(domainId);
+  if (!domain) {
+    throw new DocumentError("DOMAIN_NOT_FOUND", "工作空间不存在", 404);
+  }
+  if (!canFullyAccessDomain(visitorId, domainId)) {
+    throw new DocumentError("FORBIDDEN", "无权在该工作空间创建", 403);
+  }
+}
+
 export function assertCanRead(
   visitorId: string | null,
   domainId: string,

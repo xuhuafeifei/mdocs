@@ -23,6 +23,7 @@ import {
   DocumentEditGuard,
   DocumentReadGuard,
 } from "../../../nest/guards/document-access.guard.js";
+import { CanFullyAccessDomainGuard } from "../../../nest/guards/can-fully-access-domain.guard.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
 import * as docs from "../application/documents.application.js";
 import { updateDocument } from "../application/document.application.js";
@@ -79,7 +80,7 @@ export class DocumentsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @UseGuards(RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard, CanFullyAccessDomainGuard)
   create(
     @VisitorId() visitorId: string,
     @Body() body: CreateDocumentRequest,
