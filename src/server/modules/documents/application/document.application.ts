@@ -46,6 +46,7 @@ import {
   isDomainMember,
 } from "../../domains/service/domain.service.js";
 import {
+  assertCanReadDocument,
   assertDocPermissionAllowed,
   canEnterDomain,
   canFullyAccessDomain,
@@ -397,6 +398,7 @@ export function getDocument(
   visitorId?: string | null,
   format?: "json" | "text" | "md",
 ): DocumentDetail {
+  assertCanReadDocument(visitorId ?? null, documentId);
   const row = findDocumentById(documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
   const { content, contentHash } = readDocument(
@@ -840,7 +842,11 @@ export function restoreDocumentFromAudit(params: {
 
 export type { DocumentCommitDetail, DocumentCommitSummary };
 
-export function listDocumentCommits(documentId: string): DocumentCommitSummary[] {
+export function listDocumentCommits(
+  documentId: string,
+  visitorId?: string | null,
+): DocumentCommitSummary[] {
+  assertCanReadDocument(visitorId ?? null, documentId);
   const row = findDocumentById(documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
   const head = row.head_commit_id;
@@ -857,7 +863,9 @@ export function listDocumentCommits(documentId: string): DocumentCommitSummary[]
 export function getDocumentCommit(
   documentId: string,
   commitId: string,
+  visitorId?: string | null,
 ): DocumentCommitDetail {
+  assertCanReadDocument(visitorId ?? null, documentId);
   const row = findDocumentById(documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
   const commit = findCommitById(commitId);
@@ -1516,7 +1524,13 @@ export function removeDocumentInvite(
 
 export function getDocumentInvites(
   documentId: string,
+  actorVisitorId: string,
 ): { visitorId: string; permission: string }[] {
+  const row = findDocumentById(documentId);
+  if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
+  if (row.owner_visitor_id !== actorVisitorId) {
+    throw new DocumentError("FORBIDDEN", "仅创建者可管理邀请", 403);
+  }
   const rows = listDocumentInvites(documentId);
   return rows.map(toDocumentInvitePublic);
 }
@@ -1794,7 +1808,9 @@ function resolveDomainMemberWriteFlag(
 export function getDocumentSyncStatus(
   documentId: string,
   localBaseCommitId: string | undefined,
+  visitorId?: string | null,
 ): DocumentSyncStatus {
+  assertCanReadDocument(visitorId ?? null, documentId);
   const row = findDocumentById(documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
   const head = row.head_commit_id;
@@ -1818,7 +1834,9 @@ export function getDocumentMergeContext(
   documentId: string,
   localBaseCommitId: string,
   remoteCommitId: string,
+  visitorId?: string | null,
 ): DocumentMergeContext {
+  assertCanReadDocument(visitorId ?? null, documentId);
   const row = findDocumentById(documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
 

@@ -12,11 +12,10 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
-import { VisitorId } from "../../../nest/decorators/visitor.decorators.js";
 import {
-  DocumentEditGuard,
-  DocumentReadGuard,
-} from "../../../nest/guards/document-access.guard.js";
+  OptionalVisitorId,
+  VisitorId,
+} from "../../../nest/decorators/visitor.decorators.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
 import * as docs from "../application/documents.application.js";
 import { JobConfigPutRequest } from "../request/job-config.put.request.js";
@@ -27,13 +26,15 @@ import { MonitorConfigPutRequest } from "../request/monitor-config.put.request.j
 @Controller("api/documents")
 export class DocumentJobsController {
   @Get(":documentId/job-config")
-  @UseGuards(DocumentReadGuard)
-  getConfig(@Param("documentId") documentId: string) {
-    return docs.jobConfigGet(documentId);
+  getConfig(
+    @OptionalVisitorId() visitorId: string | null,
+    @Param("documentId") documentId: string,
+  ) {
+    return docs.jobConfigGet(documentId, visitorId);
   }
 
   @Put(":documentId/job-config")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   putConfig(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -50,7 +51,7 @@ export class DocumentJobsController {
   }
 
   @Put(":documentId/monitor-config")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   putMonitor(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -72,30 +73,32 @@ export class DocumentJobsController {
   }
 
   @Get(":documentId/job-runs")
-  @UseGuards(DocumentReadGuard)
   listRuns(
+    @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
     @Query() query: JobLimitRequest,
   ) {
-    return docs.jobRunsGet(documentId, query.limit);
+    return docs.jobRunsGet(documentId, visitorId, query.limit);
   }
 
   @Get(":documentId/job-data")
-  @UseGuards(DocumentReadGuard)
   listData(
+    @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
     @Query() query: JobLimitRequest,
   ) {
-    return docs.jobDataGet(documentId, query.limit);
+    return docs.jobDataGet(documentId, visitorId, query.limit);
   }
 
   @Delete(":documentId/job-data")
-  @UseGuards(DocumentEditGuard)
+  @UseGuards(RequireVisitorGuard)
   deleteData(
+    @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
     @Body() body: JobDataDeleteRequest,
   ) {
     return docs.jobDataRemove({
+      actorVisitorId: visitorId,
       documentId,
       ids: body.ids,
       all: body.all === true,
@@ -104,17 +107,21 @@ export class DocumentJobsController {
 
   @Post(":documentId/job-run")
   @HttpCode(HttpStatus.ACCEPTED)
-  @UseGuards(DocumentEditGuard)
-  run(@Param("documentId") documentId: string) {
-    return docs.jobRunManual(documentId);
+  @UseGuards(RequireVisitorGuard)
+  run(
+    @VisitorId() visitorId: string,
+    @Param("documentId") documentId: string,
+  ) {
+    return docs.jobRunManual(documentId, visitorId);
   }
 
   @Post(":documentId/job-runs/:runId/cancel")
-  @UseGuards(DocumentEditGuard)
+  @UseGuards(RequireVisitorGuard)
   cancel(
+    @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
     @Param("runId") runId: string,
   ) {
-    return docs.jobRunCancel(documentId, runId);
+    return docs.jobRunCancel(documentId, runId, visitorId);
   }
 }

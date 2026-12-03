@@ -10,17 +10,19 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { VisitorId } from "../../../nest/decorators/visitor.decorators.js";
-import { DocumentOwnerGuard } from "../../../nest/guards/document-access.guard.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
 import * as docs from "../application/documents.application.js";
 import { AddDocumentInviteRequest } from "../request/add-document-invite.request.js";
 
 @Controller("api/documents")
-@UseGuards(DocumentOwnerGuard, RequireVisitorGuard)
+@UseGuards(RequireVisitorGuard)
 export class DocumentInvitesController {
   @Get(":documentId/invites")
-  list(@Param("documentId") documentId: string) {
-    return docs.invitesList(documentId);
+  list(
+    @VisitorId() visitorId: string,
+    @Param("documentId") documentId: string,
+  ) {
+    return docs.invitesList(documentId, visitorId);
   }
 
   @Post(":documentId/invites")

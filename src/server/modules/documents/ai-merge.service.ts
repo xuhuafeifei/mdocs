@@ -1,6 +1,7 @@
 /**
  * Agent / CLI：从 local 正文 + tip/base 构建冲突 md，再跑 AI merge / merge-message。
  */
+import { assertCanWriteDocument } from "../access/access.js";
 import { findDocumentById } from "./service/document.service.js";
 import { DocumentError } from "../access/access-control";
 import { canAiMerge } from "../../../shared/file-type-policy";
@@ -54,6 +55,8 @@ export async function suggestDocumentMerge(params: {
     throw new DocumentError("BAD_REQUEST", "该文件类型不支持 AI 行级合并", 400);
   }
 
+  assertCanWriteDocument(params.actorVisitorId, params.documentId);
+
   const tip = getDocument(params.documentId, params.actorVisitorId, "json");
   const remoteContent = tipToMergeText(tip.content, row.file_type);
   const localContent = toMergeText(params.localContent, row.file_type, params.contentFormat);
@@ -70,6 +73,7 @@ export async function suggestDocumentMerge(params: {
       params.documentId,
       localBaseCommitId,
       remoteCommitId,
+      params.actorVisitorId,
     );
     if (ctx.mode === "three_way" && ctx.mergeBaseContent) {
       baseContent = tipToMergeText(ctx.mergeBaseContent, row.file_type);

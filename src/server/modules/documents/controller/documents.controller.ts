@@ -18,12 +18,6 @@ import {
   OptionalVisitorId,
   VisitorId,
 } from "../../../nest/decorators/visitor.decorators.js";
-import {
-  DocumentDeleteGuard,
-  DocumentEditGuard,
-  DocumentReadGuard,
-} from "../../../nest/guards/document-access.guard.js";
-import { CanFullyAccessDomainGuard } from "../../../nest/guards/can-fully-access-domain.guard.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
 import * as docs from "../application/documents.application.js";
 import { updateDocument } from "../application/document.application.js";
@@ -80,7 +74,7 @@ export class DocumentsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @UseGuards(RequireVisitorGuard, CanFullyAccessDomainGuard)
+  @UseGuards(RequireVisitorGuard)
   create(
     @VisitorId() visitorId: string,
     @Body() body: CreateDocumentRequest,
@@ -159,17 +153,17 @@ export class DocumentsController {
   }
 
   @Get(":documentId/sync-status")
-  @UseGuards(DocumentReadGuard)
   syncStatus(
+    @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
     @Query() query: SyncStatusRequest,
   ) {
-    return docs.syncStatus(documentId, query.localBaseCommitId);
+    return docs.syncStatus(documentId, query.localBaseCommitId, visitorId);
   }
 
   @Get(":documentId/merge-context")
-  @UseGuards(DocumentReadGuard)
   mergeContext(
+    @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
     @Query() query: MergeContextRequest,
   ) {
@@ -177,26 +171,29 @@ export class DocumentsController {
       documentId,
       query.localBaseCommitId,
       query.remoteCommitId,
+      visitorId,
     );
   }
 
   @Get(":documentId/commits")
-  @UseGuards(DocumentReadGuard)
-  listCommits(@Param("documentId") documentId: string) {
-    return docs.commitsList(documentId);
+  listCommits(
+    @OptionalVisitorId() visitorId: string | null,
+    @Param("documentId") documentId: string,
+  ) {
+    return docs.commitsList(documentId, visitorId);
   }
 
   @Get(":documentId/commits/:commitId")
-  @UseGuards(DocumentReadGuard)
   getCommit(
+    @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
     @Param("commitId") commitId: string,
   ) {
-    return docs.commitGet(documentId, commitId);
+    return docs.commitGet(documentId, commitId, visitorId);
   }
 
   @Post(":documentId/commits/:commitId/restore")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   restoreCommit(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -210,7 +207,6 @@ export class DocumentsController {
   }
 
   @Get(":documentId")
-  @UseGuards(DocumentReadGuard)
   get(
     @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
@@ -234,7 +230,7 @@ export class DocumentsController {
   }
 
   @Put(":documentId")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   update(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -261,7 +257,7 @@ export class DocumentsController {
   }
 
   @Post(":documentId/suggest-commit-message")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   suggestCommitMessage(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -276,7 +272,7 @@ export class DocumentsController {
   }
 
   @Post(":documentId/suggest-document-merge")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   suggestDocumentMerge(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -292,7 +288,7 @@ export class DocumentsController {
   }
 
   @Post(":documentId/suggest-merge-resolutions")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   suggestMergeResolutions(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -310,7 +306,7 @@ export class DocumentsController {
   }
 
   @Post(":documentId/suggest-merge-message")
-  @UseGuards(DocumentEditGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   suggestMergeMessage(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
@@ -329,7 +325,7 @@ export class DocumentsController {
 
   @Delete(":documentId")
   @HttpCode(HttpStatus.NO_CONTENT)
-  @UseGuards(DocumentDeleteGuard, RequireVisitorGuard)
+  @UseGuards(RequireVisitorGuard)
   remove(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,

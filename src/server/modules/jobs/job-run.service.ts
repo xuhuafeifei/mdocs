@@ -1,3 +1,7 @@
+import {
+  assertCanReadDocument,
+  assertCanWriteDocument,
+} from "../access/access.js";
 import { DocumentError } from "../access/access-control";
 import { findDocumentById } from "../documents/service/document.service.js";
 import { FILE_TYPE } from "../../../shared/file-types";
@@ -30,12 +34,22 @@ function loadJobRow(documentId: string) {
   return row;
 }
 
-export function getJobRuns(documentId: string, limit?: number): JobRunningDetail[] {
+export function getJobRuns(
+  documentId: string,
+  limit?: number,
+  visitorId?: string | null,
+): JobRunningDetail[] {
+  assertCanReadDocument(visitorId ?? null, documentId);
   loadJobRow(documentId);
   return listJobRunningDetails(documentId, limit);
 }
 
-export function getJobData(documentId: string, limit?: number): JobRunningData[] {
+export function getJobData(
+  documentId: string,
+  limit?: number,
+  visitorId?: string | null,
+): JobRunningData[] {
+  assertCanReadDocument(visitorId ?? null, documentId);
   loadJobRow(documentId);
   return listJobRunningData(documentId, limit);
 }
@@ -121,10 +135,12 @@ export function wrapJobContentWithRuntime(
 
 /** 人工删除产出点：传 ids，或 all=true 清空。不开放给 Agent。 */
 export function deleteJobData(params: {
+  actorVisitorId: string;
   documentId: string;
   ids?: number[];
   all?: boolean;
 }): { deleted: number } {
+  assertCanWriteDocument(params.actorVisitorId, params.documentId);
   loadJobRow(params.documentId);
   if (params.all) {
     return { deleted: clearJobRunningData(params.documentId) };
@@ -138,7 +154,11 @@ export function deleteJobData(params: {
   };
 }
 
-export function manualRunJob(documentId: string): { accepted: true } {
+export function manualRunJob(
+  documentId: string,
+  actorVisitorId: string,
+): { accepted: true } {
+  assertCanWriteDocument(actorVisitorId, documentId);
   const row = loadJobRow(documentId);
   if (hasActiveJobRun(documentId)) {
     throw new DocumentError("CONFLICT", "任务正在运行中", 409);
@@ -167,9 +187,11 @@ export function manualRunJob(documentId: string): { accepted: true } {
 }
 
 export function cancelJobRunForDocument(params: {
+  actorVisitorId: string;
   documentId: string;
   jobRunningId: number;
 }): { cancelled: boolean } {
+  assertCanWriteDocument(params.actorVisitorId, params.documentId);
   loadJobRow(params.documentId);
   const run = findJobRunningDetailById(params.jobRunningId);
   if (!run || run.job_id !== params.documentId) {

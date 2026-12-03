@@ -1,4 +1,8 @@
 import { randomUUID } from "node:crypto";
+import {
+  assertCanReadDocument,
+  assertCanWriteDocument,
+} from "../access/access.js";
 import { DocumentError } from "../access/access-control";
 import { findDocumentById } from "../documents/service/document.service.js";
 import { updateDocumentContent } from "../documents/service/document.service.js";
@@ -64,6 +68,7 @@ function writeJobDoc(params: {
 export async function saveJobConfig(
   input: SaveJobConfigInput,
 ): Promise<JobFileConfig> {
+  assertCanWriteDocument(input.actorVisitorId, input.documentId);
   const row = loadJobRow(input.documentId);
   return withJobFileLock(input.documentId, () => {
     const doc = readJobDoc(row.domain_id, row.relative_path);
@@ -93,6 +98,7 @@ export async function saveJobConfig(
 export async function saveMonitorConfig(
   input: SaveMonitorConfigInput,
 ): Promise<JobMonitorRule[]> {
+  assertCanWriteDocument(input.actorVisitorId, input.documentId);
   const row = loadJobRow(input.documentId);
   const rules = normalizeIncomingRules(input.rules);
   return withJobFileLock(input.documentId, () => {
@@ -108,7 +114,9 @@ export async function saveMonitorConfig(
 
 export async function getJobFile(
   documentId: string,
+  visitorId?: string | null,
 ): Promise<JobFileDocument> {
+  assertCanReadDocument(visitorId ?? null, documentId);
   const row = loadJobRow(documentId);
   return withJobFileLock(documentId, () =>
     readJobDoc(row.domain_id, row.relative_path),

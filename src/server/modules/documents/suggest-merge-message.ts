@@ -1,6 +1,7 @@
 /**
  * 合并发布说明：根据 local / remote / merged（可选 base）用默认模型生成短 message。
  */
+import { assertCanWriteDocument } from "../access/access.js";
 import { findDocumentById } from "./service/document.service.js";
 import { DocumentError } from "../access/access-control";
 import { getVisitorAgentConfig } from "../agent/Config/config";
@@ -48,6 +49,7 @@ export async function suggestMergeMessage(params: {
   baseContent?: string;
   contentFormat?: "markdown" | "lexical" | "plain";
 }): Promise<{ message: string }> {
+  assertCanWriteDocument(params.actorVisitorId, params.documentId);
   const row = findDocumentById(params.documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
 

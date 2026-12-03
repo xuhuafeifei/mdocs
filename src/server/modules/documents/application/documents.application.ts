@@ -104,24 +104,38 @@ export function embeddingRebuild(visitorId: string | null, documentIds: string[]
   return rebuildEmbeddingIndex({ visitorId, documentIds });
 }
 
-export function syncStatus(documentId: string, localBaseCommitId?: string) {
-  return getDocumentSyncStatus(documentId, localBaseCommitId);
+export function syncStatus(
+  documentId: string,
+  localBaseCommitId: string | undefined,
+  visitorId: string | null,
+) {
+  return getDocumentSyncStatus(documentId, localBaseCommitId, visitorId);
 }
 
 export function mergeContext(
   documentId: string,
   localBaseCommitId: string,
   remoteCommitId: string,
+  visitorId: string | null,
 ) {
-  return getDocumentMergeContext(documentId, localBaseCommitId, remoteCommitId);
+  return getDocumentMergeContext(
+    documentId,
+    localBaseCommitId,
+    remoteCommitId,
+    visitorId,
+  );
 }
 
-export function commitsList(documentId: string) {
-  return listDocumentCommits(documentId);
+export function commitsList(documentId: string, visitorId: string | null) {
+  return listDocumentCommits(documentId, visitorId);
 }
 
-export function commitGet(documentId: string, commitId: string) {
-  return getDocumentCommit(documentId, commitId);
+export function commitGet(
+  documentId: string,
+  commitId: string,
+  visitorId: string | null,
+) {
+  return getDocumentCommit(documentId, commitId, visitorId);
 }
 
 export function commitRestore(params: {
@@ -181,8 +195,8 @@ export async function searchDocs(params: {
   };
 }
 
-export function invitesList(documentId: string) {
-  return getDocumentInvites(documentId);
+export function invitesList(documentId: string, actorVisitorId: string) {
+  return getDocumentInvites(documentId, actorVisitorId);
 }
 
 export function inviteAdd(
@@ -229,8 +243,8 @@ export function suggestMergeMsg(
   return suggestMergeMessage(params);
 }
 
-export function jobConfigGet(documentId: string) {
-  return getJobFile(documentId);
+export function jobConfigGet(documentId: string, visitorId: string | null) {
+  return getJobFile(documentId, visitorId);
 }
 
 export function jobConfigPut(params: {
@@ -252,15 +266,24 @@ export function monitorConfigPut(params: {
   return saveMonitorConfig(params).then((MonitorConfig) => ({ MonitorConfig }));
 }
 
-export function jobRunsGet(documentId: string, limit?: number) {
-  return { runs: getJobRuns(documentId, limit) };
+export function jobRunsGet(
+  documentId: string,
+  visitorId: string | null,
+  limit?: number,
+) {
+  return { runs: getJobRuns(documentId, limit, visitorId) };
 }
 
-export function jobDataGet(documentId: string, limit?: number) {
-  return { points: getJobData(documentId, limit) };
+export function jobDataGet(
+  documentId: string,
+  visitorId: string | null,
+  limit?: number,
+) {
+  return { points: getJobData(documentId, limit, visitorId) };
 }
 
 export function jobDataRemove(params: {
+  actorVisitorId: string;
   documentId: string;
   ids?: number[];
   all?: boolean;
@@ -268,16 +291,21 @@ export function jobDataRemove(params: {
   return deleteJobData(params);
 }
 
-export function jobRunManual(documentId: string) {
-  return manualRunJob(documentId);
+export function jobRunManual(documentId: string, actorVisitorId: string) {
+  return manualRunJob(documentId, actorVisitorId);
 }
 
-export function jobRunCancel(documentId: string, runIdRaw: string) {
+export function jobRunCancel(
+  documentId: string,
+  runIdRaw: string,
+  actorVisitorId: string,
+) {
   const runId = Number(runIdRaw);
   if (!Number.isFinite(runId)) {
     throw new DocumentError("BAD_REQUEST", "invalid runId", 400);
   }
   return cancelJobRunForDocument({
+    actorVisitorId,
     documentId,
     jobRunningId: runId,
   });

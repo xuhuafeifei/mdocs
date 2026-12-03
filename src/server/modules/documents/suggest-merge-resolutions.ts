@@ -6,6 +6,7 @@
  * 2. 其余冲突只把冲突块送给模型，要 JSON 字符串数组（短输出）
  * 3. 与无冲突原文拼回完整正文
  */
+import { assertCanWriteDocument } from "../access/access.js";
 import { findDocumentById } from "./service/document.service.js";
 import { DocumentError } from "../access/access-control";
 import { getVisitorAgentConfig } from "../agent/Config/config";
@@ -158,6 +159,7 @@ export async function suggestMergeResolutions(params: {
   documentId: string;
   conflictMarkdown: string;
 }): Promise<{ mergedMarkdown: string }> {
+  assertCanWriteDocument(params.actorVisitorId, params.documentId);
   const row = findDocumentById(params.documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
   if (!canAiMerge(row.file_type)) {

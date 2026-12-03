@@ -355,6 +355,7 @@ describe("getDocumentMergeContext", () => {
       created.documentId,
       localBase,
       remote.headCommitId!,
+      OWNER,
     );
 
     expect(ctx.mode).toBe("three_way");
