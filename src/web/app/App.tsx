@@ -2557,7 +2557,12 @@ export function App() {
                     }}
                     onDomainsChange={setDomains}
                     onContentChange={(c) => {
-                      setEditorContent((prev) => (prev ? { ...prev, content: c } : prev));
+                      const docId = activeDocMeta.documentId;
+                      setEditorContent((prev) =>
+                        prev && prev.documentId === docId && prev.content !== c
+                          ? { ...prev, content: c }
+                          : prev,
+                      );
                     }}
                     onDraftExistsChange={setEditorDraftExists}
                     hasLocalDraft={editorDraftExists}
@@ -2661,7 +2666,12 @@ export function App() {
                         }}
                         onDomainsChange={setDomains}
                         onContentChange={(c) => {
-                          setSecondaryContent((prev) => (prev ? { ...prev, content: c } : prev));
+                          const docId = secondaryMeta.documentId;
+                          setSecondaryContent((prev) =>
+                            prev && prev.documentId === docId && prev.content !== c
+                              ? { ...prev, content: c }
+                              : prev,
+                          );
                         }}
                         onDraftExistsChange={setSecondaryDraftExists}
                         hasLocalDraft={secondaryDraftExists}

@@ -55,6 +55,7 @@ import {
 } from "@lobehub/editor";
 import type { ApplyAgentDiffFn } from "./lexical-lines/agentDiff";
 import { MdocsDiffPlugin } from "./lexical-lines/MdocsDiffPlugin";
+import { CollapsePasteBlankLinesPlugin } from "./lexical/CollapsePasteBlankLinesPlugin";
 import { SelectAllSkipLeadingH1Plugin } from "./lexical/SelectAllSkipLeadingH1Plugin";
 import type { IEditor } from "@lobehub/editor";
 import { Editor, withProps } from "@lobehub/editor/react";
@@ -101,6 +102,15 @@ function safeLexicalJsonString(editor: IEditor): string | null {
     return JSON.stringify(editor.getDocument("json"));
   } catch {
     return null;
+  }
+}
+
+function hasRootChildren(json: string): boolean {
+  try {
+    const parsed = JSON.parse(json) as { root?: { children?: unknown[] } };
+    return Array.isArray(parsed.root?.children) && parsed.root.children.length > 0;
+  } catch {
+    return false;
   }
 }
 
@@ -322,6 +332,11 @@ interface DocumentEditorProps {
   reviewProposal?: import("./lexical-lines/LexicalLinesReview").LexicalLinesProposal | null;
   onReviewClose?: () => void;
   onReviewApply?: (lexicalJson: string) => void;
+  /**
+   * 卸载时把 live 正文交回 App。
+   * 进出设置会卸掉编辑器，重挂只认这份 state；挂载期间不能改 initialContent。
+   */
+  onContentChange?: (content: string) => void;
 }
 
 /** 标签栏 + 大纲开关（必须在 OutlineProvider 内） */
@@ -503,6 +518,10 @@ export function DocumentEditor(props: DocumentEditorProps) {
     [props.initialContent, contentType, props.contentRevision],
   );
 
+  const liveJsonRef = useRef<string | null>(null);
+  const onContentChangeRef = useRef(props.onContentChange);
+  onContentChangeRef.current = props.onContentChange;
+
   /**
    * 自动保存仅持久化正文与 displayName；localBaseCommitId 仅在首次生成草稿时写入。
    * 首次保存会落一份文档 meta 快照，后续自动保存仅更新内容相关字段。
@@ -525,11 +544,29 @@ export function DocumentEditor(props: DocumentEditorProps) {
       domainId: props.meta.domainId,
     },
     seedDraftExists: props.hasLocalDraft,
+    onLiveJson: (json) => {
+      liveJsonRef.current = json;
+    },
   });
 
   useEffect(() => {
     props.onDraftExistsChange?.(draftExists);
   }, [draftExists, props.onDraftExistsChange]);
+
+  /**
+   * 设置页会卸载整棵编辑器。重挂只吃 App 的 editorContent，
+   * 而 onInit 依赖 initialContent，挂载中 setState 会再 setDocument。
+   * 所以只在卸载时把编辑过的 JSON 交回去。
+   */
+  useEffect(() => {
+    const notify = onContentChangeRef.current;
+    return () => {
+      const json = liveJsonRef.current;
+      liveJsonRef.current = null;
+      if (!json || !hasRootChildren(json)) return;
+      notify?.(json);
+    };
+  }, [props.meta.documentId]);
 
   // ---- 发布保护：拦截浏览器关闭事件，防止未保存内容丢失 ----
   usePublishGuard({ isDirty: _isDirty, draftExists });
@@ -970,13 +1007,17 @@ export function DocumentEditor(props: DocumentEditorProps) {
   async function saveDraft(): Promise<void> {
     // 没有编辑器实例或没有编辑权限时不保存
     if (!editor || !props.canEdit) return;
+    // 进设置会卸载编辑器。这里只记进 ref，卸载时再写回 editorContent。
+    // 挂载中 setState 会改 initialContent，onInit 会再 setDocument。
+    const jsonContent = safeLexicalJsonString(editor);
+    if (jsonContent && hasRootChildren(jsonContent)) {
+      liveJsonRef.current = jsonContent;
+    }
     // 内容没有变更则跳过，防止切文章时 guardNavigate 无条件触发保存
     if (!_isDirty) {
       console.log("[DocumentEditor.saveDraft] skipped: not dirty, documentId:", props.meta.documentId);
       return;
     }
-    // 将当前编辑器内容序列化为 JSON
-    const jsonContent = safeLexicalJsonString(editor);
     if (!jsonContent) return;
     console.log("[DocumentEditor.saveDraft] saving draft, documentId:", props.meta.documentId, "content preview:", jsonContent.slice(0, 80));
     // Mark as saved synchronously BEFORE async IndexedDB write,
@@ -1143,6 +1184,7 @@ export function DocumentEditor(props: DocumentEditorProps) {
       ReactBlockPlugin,
       ReactAlertPlugin,
       ReactMarkdownPlugin,
+      CollapsePasteBlankLinesPlugin,
       SelectAllSkipLeadingH1Plugin,
       MdocsDiffPlugin,
       ReactListPlugin,

@@ -212,6 +212,7 @@ export function EditorPaneHost(props: {
         reviewProposal={props.reviewProposal}
         onReviewClose={props.onReviewClose}
         onReviewApply={props.onReviewApply}
+        onContentChange={props.onContentChange}
       />
     );
 

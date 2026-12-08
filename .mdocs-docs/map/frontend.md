@@ -68,6 +68,32 @@
   | `src/web/services/client.ts` | `api` |
   | `src/web/services/endpoints.ts` | 各端点 |
 
+### 设置往返 · editorContent
+
+- **关键词**：`editorContent` `contentRevision` `设置往返` `onLiveJson` `liveJsonRef` `onInit`
+- **结论**：`view === "settings"` 卸载编辑器，返回只用 `editorContent` 重挂，不读 IndexedDB。Markdown 编辑器挂着时禁止用 live JSON 去 set `initialContent`（`onInit` 会再 `setDocument`，视口跳）。文本变化只进 ref；`saveDraft` 刷新 ref；卸载时 `onContentChange`，且 `documentId` 必须仍匹配。发布成功的同步在 `finalizeAfterPublish`，不 bump revision。
+- **定位**：
+  | 路径 | 符号 |
+  |------|------|
+  | `src/web/app/hooks/useAutoSave.ts` | `onLiveJson` |
+  | `src/web/app/DocumentEditor.tsx` | `liveJsonRef` `saveDraft` 卸载 effect |
+  | `src/web/app/App.tsx` | `onContentChange` `finalizeAfterPublish` `guardNavigate` |
+  | `src/web/app/EditorPaneHost.tsx` | 把 `onContentChange` 传给 `DocumentEditor` |
+- **记录**：[`../bug-fixes/settings-roundtrip-stale-editor-content-2026-12-07.md`](../bug-fixes/settings-roundtrip-stale-editor-content-2026-12-07.md)、[`../bug-fixes/publish-then-settings-stale-editorContent-2026-11-20.md`](../bug-fixes/publish-then-settings-stale-editorContent-2026-11-20.md)
+
+### 粘贴收空行
+
+- **关键词**：`粘贴` `空行` `collapsePastedBlankLines` `PASTE_COMMAND` `insertParagraph`
+- **结论**：纯文本连续空行（含只含空格的行）压成一次换行再插入，段间不留空段。围栏内不动。特征分 ≥ 6 交给 Lobe（remark 已收多余空行）。富文本 HTML、代码块、CodeMirror、带文件的粘贴不拦截。这是 mdocs 侧行为，不改 Lobe 导出。
+- **定位**：
+  | 路径 | 符号 |
+  |------|------|
+  | `src/web/app/copyDocumentMarkdown.ts` | `collapsePastedBlankLines` `stripExcessBlankLinesFromMarkdown` |
+  | `src/web/app/lexical/CollapsePasteBlankLinesPlugin.tsx` | `PASTE_COMMAND` |
+  | `src/web/app/DocumentEditor.tsx` | plugins |
+  | `src/web/app/copyDocumentMarkdown.test.ts` | `collapsePastedBlankLines` |
+- **记录**：[`../bug-fixes/paste-keeps-blank-lines-2026-12-07.md`](../bug-fixes/paste-keeps-blank-lines-2026-12-07.md)
+
 ### Hooks / 本地存储
 
 - **关键词**：`useAutoSave` `useAutoPublish` `IndexedDB` `draft` `scroll` `LRU`

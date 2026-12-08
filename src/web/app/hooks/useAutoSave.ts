@@ -28,6 +28,11 @@ interface UseAutoSaveOptions {
   };
   /** 打开这篇时父组件已经知道有没有未发布草稿，避免第一帧闪「已发布」 */
   seedDraftExists?: boolean;
+  /**
+   * 正文真正变化时交出当前 Lexical JSON。
+   * 只写入调用方的 ref，不要在这里 setState——挂载中改 initialContent 会让 onInit 再 setDocument。
+   */
+  onLiveJson?: (json: string) => void;
 }
 
 const MAX_DATASOURCE_WAIT_FRAMES = 48;
@@ -58,6 +63,7 @@ export function useAutoSave({
   localBaseCommitIdAtEditStart,
   snapshotMeta,
   seedDraftExists = false,
+  onLiveJson,
 }: UseAutoSaveOptions) {
   // ---- 状态：内容是否有未保存的变更 ----
   const [isDirty, setIsDirty] = useState(false);
@@ -106,6 +112,8 @@ export function useAutoSave({
   displayNameRef.current = displayName;
   headAtEditStartRef.current = localBaseCommitIdAtEditStart;
   snapshotMetaRef.current = snapshotMeta;
+  const onLiveJsonRef = useRef(onLiveJson);
+  onLiveJsonRef.current = onLiveJson;
 
   /**
    * 执行实际保存：将当前编辑器内容序列化为 JSON 写入 IndexedDB。
@@ -238,6 +246,9 @@ export function useAutoSave({
         if (nextMd === lastContentRef.current) return;
 
         // 助手/pull 灌入期间：只跟随基线，不标 dirty、不写草稿
+        const liveJson = safeGetJsonString(editor);
+        if (liveJson) onLiveJsonRef.current?.(liveJson);
+
         if (Date.now() < suppressAutosaveUntilRef.current) {
           lastContentRef.current = nextMd;
           return;

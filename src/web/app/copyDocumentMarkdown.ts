@@ -7,3 +7,17 @@
 export function stripExcessBlankLinesFromMarkdown(md: string): string {
   return md.replace(/\r\n/g, "\n").replace(/\n{2,}/g, "\n").replace(/\n+$/g, "\n");
 }
+
+/**
+ * 粘贴：连续空行（含只含空格的行）压成一次换行。
+ * 围栏代码内部保持原样。不补末尾换行。
+ */
+export function collapsePastedBlankLines(text: string): string {
+  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const parts = normalized.split(/(```[\s\S]*?```)/g);
+  return parts
+    .map((part, index) =>
+      index % 2 === 1 ? part : part.replace(/(?:\n[ \t]*){2,}/g, "\n"),
+    )
+    .join("");
+}

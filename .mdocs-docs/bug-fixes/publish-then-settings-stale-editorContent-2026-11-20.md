@@ -16,6 +16,8 @@
 
 发布成功且可跳过 bump 时，仍把 `editorContent`（及分屏 secondary）**同步为 GET 到的 `doc.content`**，不 bump revision。live 实例不重载；卸载再挂载用的是已发布正文。
 
+未发布的本地编辑走另一条：卸载时才把 live JSON 写回 `editorContent`。见 [settings-roundtrip-stale-editor-content-2026-12-07](./settings-roundtrip-stale-editor-content-2026-12-07.md)。挂载中不能 set `initialContent`。
+
 ## 定位
 
 | 路径 | 符号 |
