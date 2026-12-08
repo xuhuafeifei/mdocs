@@ -91,6 +91,10 @@ import { isFolderDescPath } from "../../../../shared/folderDesc.js";
 import { getPolicy } from "../../../../shared/file-type-policy.js";
 import { normalizeContentForWrite } from "../../file-type-abilities/normalize-content-for-write.js";
 import { normalizeFileNameForStorage } from "../../file-type-abilities/normalize-file-name.js";
+import {
+  assertFileTypeMovableForMove,
+  assertFileTypeMovableForRename,
+} from "../../file-type-abilities/assert-movable.js";
 import { getJobRuntimeSnapshot } from "../../jobs/job-run.service.js";
 import {
   deleteJobRunningDataByJobId,
@@ -108,12 +112,17 @@ import {
   toDocumentCommitsForRestore,
   toDocumentsForCreate,
   toDocumentsForRestore,
+  toDocumentDeleteRecovery,
+  parseDocumentDeleteRecovery,
+  parseAuditMetadataJson,
+  toDeletedDocumentListItem,
   type DocumentCommitDetail,
   type DocumentCommitSummary,
   type DocumentDeleteRecovery,
+  type DeletedDocumentListItem,
 } from "../mapper/document.mapper.js";
 
-export type { DocumentDeleteRecovery };
+export type { DocumentDeleteRecovery, DeletedDocumentListItem };
 import {
   onArticleDeleted,
   onArticleMoved,
@@ -537,59 +546,12 @@ export function updateDocument(params: {
 //  删除文档 / 恢复
 // ============================================================
 
-function buildDeleteRecovery(
-  row: Documents,
-): DocumentDeleteRecovery {
-  let blobRef: string | null = null;
-  let contentHash = row.content_hash;
-  if (row.head_commit_id) {
-    const commit = findCommitById(row.head_commit_id);
-    if (commit) {
-      blobRef = commit.blob_ref;
-      contentHash = commit.content_hash;
-    }
-  }
-  return {
-    domainId: row.domain_id,
-    displayName: row.display_name,
-    fileType: row.file_type,
-    permission: row.permission,
-    parentId: row.parent_id,
-    ownerVisitorId: row.owner_visitor_id,
-    createdBy: row.created_by,
-    contentHash,
-    headCommitId: row.head_commit_id,
-    blobRef,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function parseDeleteRecovery(raw: unknown): DocumentDeleteRecovery | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const o = raw as Record<string, unknown>;
-  if (typeof o.domainId !== "string" || !o.domainId.trim()) return null;
-  if (typeof o.displayName !== "string") return null;
-  if (typeof o.fileType !== "string") return null;
-  if (typeof o.permission !== "number") return null;
-  if (typeof o.ownerVisitorId !== "string") return null;
-  if (typeof o.createdBy !== "string") return null;
-  if (typeof o.contentHash !== "string") return null;
-  if (typeof o.createdAt !== "string" || typeof o.updatedAt !== "string") return null;
-  return {
-    domainId: o.domainId,
-    displayName: o.displayName,
-    fileType: o.fileType,
-    permission: o.permission,
-    parentId: typeof o.parentId === "string" ? o.parentId : o.parentId === null ? null : null,
-    ownerVisitorId: o.ownerVisitorId,
-    createdBy: o.createdBy,
-    contentHash: o.contentHash,
-    headCommitId: typeof o.headCommitId === "string" ? o.headCommitId : null,
-    blobRef: typeof o.blobRef === "string" ? o.blobRef : null,
-    createdAt: o.createdAt,
-    updatedAt: o.updatedAt,
-  };
+/** 查 head commit（若有）再交给 mapper 组装 recovery；mapper 不查库。 */
+function deleteRecoveryFor(row: Documents): DocumentDeleteRecovery {
+  const headCommit = row.head_commit_id
+    ? findCommitById(row.head_commit_id)
+    : null;
+  return toDocumentDeleteRecovery(row, headCommit);
 }
 
 export function removeDocument(params: {
@@ -607,7 +569,7 @@ export function removeDocument(params: {
     parentId: row.parent_id,
   };
   const now = new Date().toISOString();
-  const recovery = buildDeleteRecovery(row);
+  const recovery = deleteRecoveryFor(row);
   runInTransaction(() => {
     if (row.file_type === FILE_TYPE.JOB) {
       deleteJobRunningDataByJobId(row.document_id);
@@ -631,18 +593,6 @@ export function removeDocument(params: {
   scheduleGraphIfExtractable(row.file_type, () => onArticleDeleted(hook));
 }
 
-export type DeletedDocumentListItem = {
-  auditId: number;
-  documentId: string;
-  deletedAt: string;
-  relativePath: string;
-  displayName: string;
-  domainId: string;
-  fileType: string;
-  viaFolderDelete: boolean;
-  restorable: boolean;
-};
-
 /** 当前访客删过的、带 recovery 的文档（最近 N 条）。 */
 export function listDeletedDocuments(params: {
   actorVisitorId: string;
@@ -651,35 +601,24 @@ export function listDeletedDocuments(params: {
   const rows = listDocumentDeleteAuditsByActor(params.actorVisitorId, params.limit ?? 50);
   const out: DeletedDocumentListItem[] = [];
   for (const row of rows) {
-    let meta: Record<string, unknown> = {};
-    try {
-      meta = row.metadata_json ? (JSON.parse(row.metadata_json) as Record<string, unknown>) : {};
-    } catch {
-      continue;
-    }
-    const recovery = parseDeleteRecovery(meta.recovery);
+    const meta = parseAuditMetadataJson(row.metadata_json);
+    if (!meta) continue;
+    const recovery = parseDocumentDeleteRecovery(meta.recovery);
     if (!recovery) continue;
     if (recovery.ownerVisitorId !== params.actorVisitorId) continue;
     const auditId = row.id;
     if (auditId == null) continue;
-    const relativePath =
-      typeof meta.relativePath === "string" ? meta.relativePath : recovery.displayName;
-    out.push({
-      auditId,
-      documentId: row.target_id ?? "",
-      deletedAt: row.created_at,
-      relativePath,
-      displayName: recovery.displayName,
-      domainId: recovery.domainId,
-      fileType: recovery.fileType,
-      viaFolderDelete: meta.viaFolderDelete === true,
-      restorable: !!(
-        recovery.headCommitId &&
-        recovery.blobRef &&
-        recovery.fileType !== "dir" &&
-        recovery.fileType !== FILE_TYPE.GRAPH_DIR
+    out.push(
+      toDeletedDocumentListItem(
+        {
+          id: auditId,
+          target_id: row.target_id,
+          created_at: row.created_at,
+        },
+        meta,
+        recovery,
       ),
-    });
+    );
   }
   return out;
 }
@@ -693,15 +632,11 @@ export function restoreDocumentFromAudit(params: {
   if (!audit || audit.action !== "document.delete") {
     throw new DocumentError("AUDIT_NOT_FOUND", "删除审计不存在", 404);
   }
-  let meta: Record<string, unknown> = {};
-  try {
-    meta = audit.metadata_json
-      ? (JSON.parse(audit.metadata_json) as Record<string, unknown>)
-      : {};
-  } catch {
+  const meta = parseAuditMetadataJson(audit.metadata_json);
+  if (!meta) {
     throw new DocumentError("INVALID_RECOVERY", "删除审计 metadata 无法解析", 400);
   }
-  const recovery = parseDeleteRecovery(meta.recovery);
+  const recovery = parseDocumentDeleteRecovery(meta.recovery);
   if (!recovery) {
     throw new DocumentError("INVALID_RECOVERY", "该删除记录无可恢复快照", 400);
   }
@@ -967,9 +902,7 @@ export function moveDocument(params: {
     return moveFolder(params);
   }
 
-  if (!getPolicy(row.file_type as any).movable) {
-    throw new DocumentError("INVALID_TYPE", "该类型文件不支持移动", 400);
-  }
+  assertFileTypeMovableForMove(row.file_type);
 
   const currentParent = row.parent_id ?? null;
   const targetParent = params.parentId;
@@ -1268,6 +1201,10 @@ function moveFolder(params: {
 //  重命名文档文件名（同域、同父目录；只改 basename）
 // ============================================================
 
+/**
+ * 同域、同 parent_id：只改 relative_path 最后一段（磁盘文件名）。
+ * 不改 displayName、不跨目录（跨目录走 move）。
+ */
 export function renameDocument(params: {
   actorVisitorId: string;
   documentId: string;
@@ -1275,21 +1212,24 @@ export function renameDocument(params: {
 }): DocumentDetail {
   const row = findDocumentById(params.documentId);
   if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
+  // 仅创建者；类型须 policy.movable（dir / 图谱等拒绝）
   if (row.owner_visitor_id !== params.actorVisitorId) {
     throw new DocumentError("FORBIDDEN", "仅创建者可重命名此文件", 403);
   }
-  if (!getPolicy(row.file_type as any).movable) {
-    throw new DocumentError("INVALID_TYPE", "该类型文件不支持重命名", 400);
-  }
+  assertFileTypeMovableForRename(row.file_type);
   if (!params.fileName?.trim()) {
     throw new DocumentError("BAD_REQUEST", "fileName is required", 400);
   }
 
+  // 清洗 + 按类型补后缀；父目录前缀保持不变
   const baseName = normalizeFileNameForStorage(params.fileName, row.file_type);
-  const slash = row.relative_path.lastIndexOf("/");
+  const lastSlash = row.relative_path.lastIndexOf("/");
   const newRelativePath =
-    slash === -1 ? baseName : `${row.relative_path.slice(0, slash)}/${baseName}`;
+    lastSlash === -1
+      ? baseName // 域根：notes.md → foo.md
+      : `${row.relative_path.slice(0, lastSlash)}/${baseName}`; // a/b/old.md → a/b/new.md
 
+  // 幂等：规范化后路径未变则不碰磁盘
   if (newRelativePath === row.relative_path) {
     return getDocument(params.documentId, params.actorVisitorId);
   }
@@ -1302,6 +1242,7 @@ export function renameDocument(params: {
   const now = new Date().toISOString();
   const oldPath = row.relative_path;
 
+  // 先磁盘，再 DB；DB 失败则尽量把磁盘改回去
   try {
     renameDocumentFile(row.domain_id, oldPath, newRelativePath);
   } catch (err) {
@@ -1311,6 +1252,7 @@ export function renameDocument(params: {
 
   try {
     runInTransaction(() => {
+      // parent_id 原样保留；只写新 relative_path
       updateDocumentLocation({...row, parent_id: row.parent_id ?? null, relative_path: newRelativePath, updated_by: params.actorVisitorId, updated_at: now, });
       insertAuditLog({
         id: null,
@@ -1396,7 +1338,7 @@ export function removeFolder(params: {
 
   runInTransaction(() => {
     for (const doc of allToDelete) {
-      const recovery = buildDeleteRecovery(doc);
+      const recovery = deleteRecoveryFor(doc);
       deleteDocument(doc.document_id);
       deletedIds.push(doc.document_id);
       insertAuditLog({

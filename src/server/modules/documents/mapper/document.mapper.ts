@@ -4,6 +4,7 @@
  */
 import type { PublishSource } from "../../../../shared/publish-meta.js";
 import { isPublishSource } from "../../../../shared/publish-meta.js";
+import { FILE_TYPE } from "../../../../shared/file-types.js";
 import type { DocumentDetail, DocumentSummary } from "../../../../shared/types/document.js";
 import type { DocumentCommits } from "../entity/commit.entity.js";
 import type { DocumentInvites, Documents } from "../entity/document.entity.js";
@@ -43,6 +44,128 @@ export type DocumentDeleteRecovery = {
   createdAt: string;
   updatedAt: string;
 };
+
+/**
+ * Documents 行 + 可选 head commit 事实 → recovery 快照。
+ * 不查库：head 的 contentHash/blobRef 由编排侧查好传入。
+ */
+export function toDocumentDeleteRecovery(
+  row: Documents,
+  headCommit?: { content_hash: string; blob_ref: string } | null,
+): DocumentDeleteRecovery {
+  return {
+    domainId: row.domain_id,
+    displayName: row.display_name,
+    fileType: row.file_type,
+    permission: row.permission,
+    parentId: row.parent_id,
+    ownerVisitorId: row.owner_visitor_id,
+    createdBy: row.created_by,
+    contentHash: headCommit?.content_hash ?? row.content_hash,
+    headCommitId: row.head_commit_id,
+    blobRef: headCommit?.blob_ref ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** 审计 metadata.recovery → 类型化快照；字段不齐则 null。 */
+export function parseDocumentDeleteRecovery(
+  raw: unknown,
+): DocumentDeleteRecovery | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.domainId !== "string" || !o.domainId.trim()) return null;
+  if (typeof o.displayName !== "string") return null;
+  if (typeof o.fileType !== "string") return null;
+  if (typeof o.permission !== "number") return null;
+  if (typeof o.ownerVisitorId !== "string") return null;
+  if (typeof o.createdBy !== "string") return null;
+  if (typeof o.contentHash !== "string") return null;
+  if (typeof o.createdAt !== "string" || typeof o.updatedAt !== "string") {
+    return null;
+  }
+  return {
+    domainId: o.domainId,
+    displayName: o.displayName,
+    fileType: o.fileType,
+    permission: o.permission,
+    parentId:
+      typeof o.parentId === "string"
+        ? o.parentId
+        : o.parentId === null
+          ? null
+          : null,
+    ownerVisitorId: o.ownerVisitorId,
+    createdBy: o.createdBy,
+    contentHash: o.contentHash,
+    headCommitId: typeof o.headCommitId === "string" ? o.headCommitId : null,
+    blobRef: typeof o.blobRef === "string" ? o.blobRef : null,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+  };
+}
+
+/** 已删文档列表行（API / 设置页回收站）。 */
+export type DeletedDocumentListItem = {
+  auditId: number;
+  documentId: string;
+  deletedAt: string;
+  relativePath: string;
+  displayName: string;
+  domainId: string;
+  fileType: string;
+  viaFolderDelete: boolean;
+  restorable: boolean;
+};
+
+/**
+ * 删除审计行 + 已解析 metadata + recovery → 已删列表项。
+ * relativePath / viaFolderDelete 从 meta 取；restorable 由 head/blob/类型推导。
+ */
+export function toDeletedDocumentListItem(
+  audit: {
+    id: number;
+    target_id: string | null;
+    created_at: string;
+  },
+  meta: Record<string, unknown>,
+  recovery: DocumentDeleteRecovery,
+): DeletedDocumentListItem {
+  return {
+    auditId: audit.id,
+    documentId: audit.target_id ?? "",
+    deletedAt: audit.created_at,
+    relativePath:
+      typeof meta.relativePath === "string" && meta.relativePath
+        ? meta.relativePath
+        : recovery.displayName,
+    displayName: recovery.displayName,
+    domainId: recovery.domainId,
+    fileType: recovery.fileType,
+    viaFolderDelete: meta.viaFolderDelete === true,
+    restorable: !!(
+      recovery.headCommitId &&
+      recovery.blobRef &&
+      recovery.fileType !== FILE_TYPE.FOLDER &&
+      recovery.fileType !== FILE_TYPE.GRAPH_DIR
+    ),
+  };
+}
+
+/** 审计 metadata_json → 对象；坏 JSON / 空 → null。 */
+export function parseAuditMetadataJson(
+  metadataJson: string | null | undefined,
+): Record<string, unknown> | null {
+  if (!metadataJson) return {};
+  try {
+    const meta = JSON.parse(metadataJson) as unknown;
+    if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
+    return meta as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
 
 /** Documents 行 → 列表摘要。 */
 export function toDocumentSummary(row: Documents): DocumentSummary {
