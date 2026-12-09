@@ -161,6 +161,19 @@ function scheduleGraphIfExtractable(
   scheduleGraphLifecycle(task);
 }
 
+/**
+ * 文章写后副作用：按政策刷 FTS；可选图谱任务（published / moved…）。
+ * 删文等「只动图谱、不刷 FTS」的仍直接调 scheduleGraphIfExtractable。
+ */
+function scheduleAfterArticleMutation(
+  fileType: string,
+  documentId: string,
+  graphTask?: () => Promise<void>,
+): void {
+  scheduleFtsIfNeeded(fileType, documentId);
+  if (graphTask) scheduleGraphIfExtractable(fileType, graphTask);
+}
+
 // ============================================================
 //  列文档（域内可见列表）
 // ============================================================
@@ -324,8 +337,7 @@ export function createDocument(params: {
     });
   });
 
-  // 异步标记并重建索引（仅 ftsIndex 类型）
-  scheduleFtsIfNeeded(fileType, documentId);
+  scheduleAfterArticleMutation(fileType, documentId);
 
   return toDocumentDetailAfterWrite(docRow, content);
 }
@@ -515,8 +527,7 @@ export function updateDocument(params: {
   }
 
   // 写后副作用 + 返回最新 Detail（线性 / merge 共用）
-  scheduleFtsIfNeeded(row.file_type, row.document_id);
-  scheduleGraphIfExtractable(row.file_type, () =>
+  scheduleAfterArticleMutation(row.file_type, row.document_id, () =>
     onArticlePublished({
       domainId: row.domain_id,
       documentId: row.document_id,
@@ -723,7 +734,7 @@ export function restoreDocumentFromAudit(params: {
     });
   });
 
-  scheduleFtsIfNeeded(recovery.fileType, documentId);
+  scheduleAfterArticleMutation(recovery.fileType, documentId);
 
   return toDocumentDetailAfterWrite(findDocumentById(documentId)!, content);
 }
@@ -851,8 +862,7 @@ export function restoreDocumentVersion(params: {
     });
   });
 
-  scheduleFtsIfNeeded(row.file_type, row.document_id);
-  scheduleGraphIfExtractable(row.file_type, () =>
+  scheduleAfterArticleMutation(row.file_type, row.document_id, () =>
     onArticlePublished({
       domainId: row.domain_id,
       documentId: row.document_id,
@@ -983,9 +993,7 @@ export function moveDocument(params: {
     throw err;
   }
 
-  scheduleFtsIfNeeded(row.file_type, row.document_id);
-
-  scheduleGraphIfExtractable(row.file_type, () =>
+  scheduleAfterArticleMutation(row.file_type, row.document_id, () =>
     onArticleMoved({
       domainId: row.domain_id,
       documentId: row.document_id,
@@ -1177,8 +1185,7 @@ function moveFolder(params: {
   }
 
   for (const plan of plans) {
-    scheduleFtsIfNeeded(plan.row.file_type, plan.row.document_id);
-    scheduleGraphIfExtractable(plan.row.file_type, () =>
+    scheduleAfterArticleMutation(plan.row.file_type, plan.row.document_id, () =>
       onArticleMoved({
         domainId: folder.domain_id,
         documentId: plan.row.document_id,
@@ -1276,7 +1283,7 @@ export function renameDocument(params: {
     throw err;
   }
 
-  scheduleFtsIfNeeded(row.file_type, row.document_id);
+  scheduleAfterArticleMutation(row.file_type, row.document_id);
 
   return getDocument(params.documentId, params.actorVisitorId);
 }
