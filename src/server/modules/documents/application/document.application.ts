@@ -46,12 +46,13 @@ import {
   isDomainMember,
 } from "../../domains/service/domain.service.js";
 import {
+  assertCanDeleteDocument,
+  assertCanFullyAccessDomain,
   assertCanReadDocument,
+  assertCanWriteDocument,
   assertDocPermissionAllowed,
   canEnterDomain,
-  canFullyAccessDomain,
   canRead,
-  canWrite,
   defaultDocPermission,
 } from "../../access/access.js";
 import { DocumentError } from "../../access/access-control.js";
@@ -258,9 +259,7 @@ export function createDocument(params: {
     permission = defaultDocPermission(domainId, params.actorVisitorId);
   }
 
-  if (!canFullyAccessDomain(params.actorVisitorId, domainId)) {
-    throw new DocumentError("FORBIDDEN", "无权在该工作空间创建文档", 403);
-  }
+  assertCanFullyAccessDomain(params.actorVisitorId, domainId);
 
   // 自动计算 relativePath
   let relativePath: string;
@@ -453,8 +452,8 @@ export function updateDocument(params: {
   /** 发布来源 */
   source?: PublishSource | string;
 }): DocumentDetail {
-  const row = findDocumentById(params.documentId);
-  if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
+  assertCanWriteDocument(params.actorVisitorId, params.documentId);
+  const row = findDocumentById(params.documentId)!;
 
   const content = normalizeContentForWrite(
     row.file_type,
@@ -462,10 +461,6 @@ export function updateDocument(params: {
     params.contentFormat,
     { documentId: row.document_id },
   );
-
-  if (!canWrite(params.actorVisitorId, row.domain_id, params.documentId)) {
-    throw new DocumentError("FORBIDDEN", "无权编辑此文档", 403);
-  }
 
   if (params.permission !== undefined) {
     assertDocPermissionAllowed(row.domain_id, params.permission);
@@ -569,11 +564,8 @@ export function removeDocument(params: {
   actorVisitorId: string;
   documentId: string;
 }): void {
-  const row = findDocumentById(params.documentId);
-  if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
-  if (row.owner_visitor_id !== params.actorVisitorId) {
-    throw new DocumentError("FORBIDDEN", "仅创建者可删除此文档", 403);
-  }
+  assertCanDeleteDocument(params.actorVisitorId, params.documentId);
+  const row = findDocumentById(params.documentId)!;
   const hook = {
     domainId: row.domain_id,
     documentId: row.document_id,
@@ -798,12 +790,8 @@ export function restoreDocumentVersion(params: {
   documentId: string;
   commitId: string;
 }): DocumentDetail {
-  const row = findDocumentById(params.documentId);
-  if (!row) throw new DocumentError("DOC_NOT_FOUND", "文档不存在", 404);
-
-  if (!canWrite(params.actorVisitorId, row.domain_id, params.documentId)) {
-    throw new DocumentError("FORBIDDEN", "无权编辑此文档", 403);
-  }
+  assertCanWriteDocument(params.actorVisitorId, params.documentId);
+  const row = findDocumentById(params.documentId)!;
 
   const source = findCommitById(params.commitId);
   if (!source || source.document_id !== params.documentId) {
