@@ -138,13 +138,30 @@ function openDB(): Promise<IDBDatabase> {
  * 写入/更新正文草稿：覆盖 content / displayName / updatedAt，并合并保留 conflict、publishError。
  * `localBaseCommitId` 仅在**尚无该 documentId 草稿**时，用当时的 head 写入一次（开编基准）。
  */
+/**
+ * 草稿基准：有传入的服务端 head 就用它（发布后 head 会前进，旧基准再提交必然 409）；
+ * 调用方没给时保留已有基准，不退化成空。
+ */
+export function resolveDraftBase(
+  existingBase: string | undefined,
+  incomingHead: string | null | undefined,
+): string | undefined {
+  const head = incomingHead?.trim();
+  if (head) return head;
+  return existingBase;
+}
+
 export async function upsertContentDraft(params: {
   documentId: string;
   content: string;
   displayName: string;
   /** 缺省 lexical；html 文档传 html */
   contentKind?: DraftContentKind;
-  /** 开编时服务端 head；仅首次创建草稿时写入 localBaseCommitId */
+  /**
+   * 服务端当前 head。
+   * 草稿还没有可用基准时用它；已有基准时也**前进**到它——发布成功后 head 会变，
+   * 旧基准再提交必然 409。只进不退，避免并发写回旧值。
+   */
   localBaseCommitIdAtEditStart?: string | null;
   /** 首次落盘时写入的文档快照 meta（后续自动保存不覆盖） */
   snapshotMeta?: {
@@ -162,12 +179,11 @@ export async function upsertContentDraft(params: {
     updatedAt: Date.now(),
     published: false,
   };
-  if (existing?.localBaseCommitId) {
-    record.localBaseCommitId = existing.localBaseCommitId;
-  } else {
-    const head = params.localBaseCommitIdAtEditStart?.trim();
-    if (head) record.localBaseCommitId = head;
-  }
+  const base = resolveDraftBase(
+    existing?.localBaseCommitId,
+    params.localBaseCommitIdAtEditStart,
+  );
+  if (base) record.localBaseCommitId = base;
   if (existing?.permission != null) {
     record.permission = existing.permission;
   } else if (params.snapshotMeta) {

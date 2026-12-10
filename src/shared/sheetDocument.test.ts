@@ -299,4 +299,36 @@ describe("sheetDocument workbook", () => {
       collectSheetCellStyles(tab, { scope: "column", column: "nope" }),
     ).toThrow(/unknown column/);
   });
+
+  it("写盘不含 activeSheetId（浏览位置不是文档内容）", () => {
+    const doc = createEmptySheetDocument({ columnCount: 2, rowCount: 1 });
+    const withTwo = addWorkbookSheet(doc, "第二张").doc;
+    const json = JSON.parse(serializeSheetDocument(withTwo));
+    expect(json).not.toHaveProperty("activeSheetId");
+    expect(json.sheets).toHaveLength(2);
+  });
+
+  it("读到旧数据的 activeSheetId 时忽略，不报错", () => {
+    const raw = {
+      version: 2,
+      activeSheetId: "s_second",
+      sheets: [
+        { id: "s_first", name: "Sheet1", columns: [{ id: "c1", name: "A" }], rows: [] },
+        { id: "s_second", name: "Sheet2", columns: [{ id: "c1", name: "A" }], rows: [] },
+      ],
+    };
+    const doc = parseSheetDocument(JSON.stringify(raw));
+    expect(doc).not.toHaveProperty("activeSheetId");
+    expect(doc.sheets.map((s) => s.id)).toEqual(["s_first", "s_second"]);
+    // 未指定 sheet 时固定回落到第一张，不再跟着某个人的浏览位置走
+    expect(resolveSheetTab(doc)?.id).toBe("s_first");
+  });
+
+  it("新增工作表不会改变任何人看到的当前表（无 active 字段）", () => {
+    const doc = createEmptySheetDocument({ columnCount: 2, rowCount: 1 });
+    const { doc: next, tab } = addWorkbookSheet(doc, "新增");
+    expect(next).not.toHaveProperty("activeSheetId");
+    expect(next.sheets[next.sheets.length - 1]!.id).toBe(tab.id);
+    expect(resolveSheetTab(next)?.id).toBe(doc.sheets[0]!.id);
+  });
 });

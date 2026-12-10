@@ -49,11 +49,13 @@ export interface SheetTab {
   merges?: SheetMerge[];
 }
 
-/** 整份 `.sheet` 文档 = 工作簿 */
+/**
+ * 整份 `.sheet` 文档 = 工作簿。
+ * 不含「当前停在哪个 tab」——那是每个访客各自的浏览位置，由前端记住。
+ */
 export interface SheetDocument {
   version: typeof SHEET_FORMAT_VERSION;
   sheets: SheetTab[];
-  activeSheetId: string;
 }
 
 const FONT_SIZE_MIN = 12;
@@ -211,14 +213,13 @@ export function createEmptySheetDocument(opts?: {
   return {
     version: SHEET_FORMAT_VERSION,
     sheets: [tab],
-    activeSheetId: tab.id,
   };
 }
 
+/** 写盘：只落文档内容，不含任何人的浏览位置 */
 export function serializeSheetDocument(doc: SheetDocument): string {
   const payload = {
     version: SHEET_FORMAT_VERSION,
-    activeSheetId: doc.activeSheetId,
     sheets: doc.sheets.map(compactTabForDisk),
   };
   return `${JSON.stringify(payload, null, 2)}\n`;
@@ -281,7 +282,12 @@ function parseTab(raw: unknown, fallbackName: string): SheetTab | null {
   return { id, name, columns, rows, merges };
 }
 
-/** 兼容 v1：顶层 columns/rows → 单表工作簿。 */
+/**
+ * 兼容 v1：顶层 columns/rows → 单表工作簿。
+ *
+ * 旧数据可能带 `activeSheetId`，这里忽略：那是「谁停在哪个 tab」的个人浏览位置，
+ * 不属于文档内容。写盘不再产出该字段（见 serializeSheetDocument）。
+ */
 export function parseSheetDocument(raw: string): SheetDocument {
   const trimmed = raw.trim();
   if (!trimmed) return createEmptySheetDocument();
@@ -301,12 +307,7 @@ export function parseSheetDocument(raw: string): SheetDocument {
       if (tab) sheets.push(tab);
     }
     if (sheets.length === 0) return createEmptySheetDocument();
-    const activeRaw =
-      typeof obj.activeSheetId === "string" ? obj.activeSheetId : "";
-    const activeSheetId = sheets.some((s) => s.id === activeRaw)
-      ? activeRaw
-      : sheets[0]!.id;
-    return { version: SHEET_FORMAT_VERSION, sheets, activeSheetId };
+    return { version: SHEET_FORMAT_VERSION, sheets };
   }
 
   const tab = parseTab(obj, "Sheet1");
@@ -314,17 +315,20 @@ export function parseSheetDocument(raw: string): SheetDocument {
   return {
     version: SHEET_FORMAT_VERSION,
     sheets: [tab],
-    activeSheetId: tab.id,
   };
 }
 
+/**
+ * 按 id 或名称定位工作表。
+ * 不传 sheet 时返回第一张：工作簿本身没有「当前表」概念（那是前端浏览状态）。
+ */
 export function resolveSheetTab(
   doc: SheetDocument,
   sheet?: string,
 ): SheetTab | null {
   const key = sheet?.trim();
   if (!key) {
-    return doc.sheets.find((s) => s.id === doc.activeSheetId) ?? doc.sheets[0] ?? null;
+    return doc.sheets[0] ?? null;
   }
   const byId = doc.sheets.find((s) => s.id === key);
   if (byId) return byId;
@@ -344,14 +348,7 @@ export function replaceSheetTab(doc: SheetDocument, tab: SheetTab): SheetDocumen
   };
 }
 
-export function setActiveSheet(
-  doc: SheetDocument,
-  sheet: string,
-): SheetDocument {
-  const tab = resolveSheetTab(doc, sheet);
-  if (!tab) throw new Error(`unknown sheet: ${sheet}`);
-  return { ...doc, activeSheetId: tab.id };
-}
+
 
 export function addWorkbookSheet(
   doc: SheetDocument,
@@ -369,7 +366,6 @@ export function addWorkbookSheet(
     doc: {
       ...doc,
       sheets: [...doc.sheets, tab],
-      activeSheetId: tab.id,
     },
     tab,
   };
@@ -399,9 +395,7 @@ export function removeWorkbookSheet(
     throw new Error("cannot delete the last sheet");
   }
   const sheets = doc.sheets.filter((s) => s.id !== tab.id);
-  const activeSheetId =
-    doc.activeSheetId === tab.id ? sheets[0]!.id : doc.activeSheetId;
-  return { ...doc, sheets, activeSheetId };
+  return { ...doc, sheets };
 }
 
 /* ── merge helpers ── */

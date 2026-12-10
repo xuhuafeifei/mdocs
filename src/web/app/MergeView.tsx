@@ -63,6 +63,8 @@ export interface MergeViewProps {
   }) => Promise<string | null>;
   /** 仅文档所有者：整表 merge 页也可强制覆盖 */
   onForceOverwrite?: () => void;
+  /** 编辑器里的当前内容（sheet 整表冲突时「用我的」优先用它，而不是冲突快照） */
+  liveContent?: string;
   forceBusy?: boolean;
 }
 
@@ -130,7 +132,8 @@ function SheetWholeDocumentMerge(props: MergeViewProps) {
         documentId: props.documentId,
         displayName: props.displayName,
         side,
-        localContent: props.conflict.localSnapshotContent || localContent,
+        // 「用我的」要发编辑器里的当前内容；冲突快照只是当时那一刻，可能已经落后
+        localContent: props.liveContent?.trim() || localContent,
         localBaseCommitId: props.conflict.localBaseCommitId,
         getDocument: getDocumentApi,
         updateDocument: props.updateDocument ?? updateDocumentApi,

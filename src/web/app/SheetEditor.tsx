@@ -55,7 +55,6 @@ import {
   replaceSheetTab,
   resolveSheetTab,
   serializeSheetDocument,
-  setActiveSheet,
   setSheetCell,
   setSheetCellStyle,
   setSheetColumnName,
@@ -89,6 +88,26 @@ import { VersionHistoryPanel } from "./VersionHistoryPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useDocScrollCache } from "./hooks/useDocScrollCache";
 import "./SheetEditor.css";
+
+/** 当前该显示哪张表：记住的那张还在就继续用，否则回落到第一张 */
+export function locateActiveTab(
+  workbook: SheetDocument,
+  activeSheetId: string,
+): SheetTab {
+  return (
+    workbook.sheets.find((s) => s.id === activeSheetId) ?? workbook.sheets[0]!
+  );
+}
+
+/** 重新加载后要恢复的 tab id：原来那张还在就保持，被删掉才回落到第一张 */
+export function keepActiveTab(
+  next: SheetDocument,
+  prevActiveId: string,
+): string {
+  return next.sheets.some((s) => s.id === prevActiveId)
+    ? prevActiveId
+    : (next.sheets[0]?.id ?? "");
+}
 
 interface SheetEditorProps {
   meta: ActiveDocumentMeta;
@@ -250,6 +269,10 @@ export function SheetEditor(props: SheetEditorProps) {
   const [workbook, setWorkbook] = useState<SheetDocument>(() =>
     parseSheetDocument(props.initialContent),
   );
+  /** 当前停留的 tab：纯浏览状态，不进磁盘、不触发草稿 */
+  const [activeSheetId, setActiveSheetId] = useState<string>(
+    () => parseSheetDocument(props.initialContent).sheets[0]?.id ?? "",
+  );
   const [displayName, setDisplayName] = useState(props.initialDisplayName);
   const [busy, setBusy] = useState(false);
   const [draftExists, setDraftExists] = useState(props.hasLocalDraft ?? false);
@@ -295,8 +318,7 @@ export function SheetEditor(props: SheetEditorProps) {
     return () => window.removeEventListener("mouseup", onUp);
   }, []);
 
-  const activeTab: SheetTab =
-    resolveSheetTab(workbook) ?? workbook.sheets[0]!;
+  const activeTab: SheetTab = locateActiveTab(workbook, activeSheetId);
 
   const selection = anchor && focus ? enumerateSelection(activeTab, anchor, focus) : [];
   const selectedKeys = new Set(selection.map(cellKey));
@@ -313,7 +335,10 @@ export function SheetEditor(props: SheetEditorProps) {
   }, [formulaLiveValue, formulaRef?.rowId, formulaRef?.colId]);
 
   useEffect(() => {
-    setWorkbook(parseSheetDocument(props.initialContent));
+    const next = parseSheetDocument(props.initialContent);
+    setWorkbook(next);
+    // 重新加载（发布 / 拉取）后仍停在原来那张表；表被删掉才回退到第一张
+    setActiveSheetId((prev) => keepActiveTab(next, prev));
     setDisplayName(props.initialDisplayName);
     setAnchor(null);
     setFocus(null);
@@ -392,6 +417,8 @@ export function SheetEditor(props: SheetEditorProps) {
         content: serializeSheetDocument(workbookRef.current),
         displayName: displayNameRef.current,
         contentKind: "sheet",
+        // 基准永远是「服务端当前 head」，不是打开文档那一刻的 head；
+        // 否则发布过一次之后草稿仍拿旧 base 提交，必然 409
         localBaseCommitIdAtEditStart: props.meta.headCommitId ?? null,
         snapshotMeta: {
           permission: props.meta.permission,
@@ -1241,14 +1268,10 @@ export function SheetEditor(props: SheetEditorProps) {
                     title="双击可重命名工作表"
                     onClick={() => {
                       if (active) return;
-                      const next = setActiveSheet(workbook, tab.id);
-                      setWorkbook(next);
+                      // 切 tab 只是换视图，不是改内容：不序列化、不存草稿
+                      setActiveSheetId(tab.id);
                       setAnchor(null);
                       setFocus(null);
-                      if (props.canEdit) {
-                        props.onContentChange?.(serializeSheetDocument(next));
-                        scheduleSave();
-                      }
                     }}
                     onDoubleClick={() => {
                       if (props.canEdit) setRenamingTabId(tab.id);

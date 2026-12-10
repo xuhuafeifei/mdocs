@@ -112,13 +112,22 @@ function loadWorkbookForEdit(documentId: string, visitorId: string) {
   return { doc, workbook, headCommitId };
 }
 
+/**
+ * 定位工作表。工作簿不再有「当前表」概念，未传 sheet 时明确要求调用方指定，
+ * 而不是悄悄按某个人的浏览位置猜。
+ */
 function requireTab(workbook: SheetDocument, sheet?: string): SheetTab {
-  const tab = resolveSheetTab(workbook, sheet);
+  const key = sheet?.trim();
+  if (!key && workbook.sheets.length > 1) {
+    throw new Error(
+      `SHEET_REQUIRED: 该工作簿有 ${workbook.sheets.length} 张表，请用 sheet 指定：` +
+        workbook.sheets.map((s) => s.name).join(" / "),
+    );
+  }
+  const tab = resolveSheetTab(workbook, key);
   if (!tab) {
     throw new Error(
-      sheet?.trim()
-        ? `unknown sheet: ${sheet}`
-        : "workbook has no sheets",
+      key ? `unknown sheet: ${key}` : "workbook has no sheets",
     );
   }
   return tab;
@@ -149,7 +158,6 @@ function sheetsSummary(workbook: SheetDocument) {
     name: s.name,
     rowCount: s.rows.length,
     columnCount: s.columns.length,
-    active: s.id === workbook.activeSheetId,
   }));
 }
 

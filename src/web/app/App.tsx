@@ -2818,6 +2818,12 @@ export function App() {
                       ),
                     }}
                     fileType={activeDocMeta.fileType}
+                    // sheet 整表冲突：编辑器里正在看的就是要发布的内容
+                    liveContent={
+                      activeDocMeta.fileType === FILE_TYPE.SHEET
+                        ? editorContentRef.current?.content
+                        : undefined
+                    }
                     onClose={() => setMergeViewOpen(false)}
                     onSuccess={handleMergeSuccess}
                     onError={(msg) => setAlertMessage(msg)}
