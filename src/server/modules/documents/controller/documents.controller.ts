@@ -19,8 +19,38 @@ import {
   VisitorId,
 } from "../../../nest/decorators/visitor.decorators.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
-import * as docs from "../application/documents.application.js";
-import { updateDocument } from "../application/document.application.js";
+import { DocumentError } from "../../access/access-control.js";
+import { findDomainByName } from "../../domains/repo/domain.repo.js";
+import { treeIncludeTypes } from "../../../../shared/file-type-policy.js";
+import {
+  createDocument,
+  getDocument,
+  getDocumentCommit,
+  getDocumentMergeContext,
+  getDocumentSyncStatus,
+  listDeletedDocuments,
+  listDocumentCommits,
+  listDocuments,
+  listFolderChildren,
+  moveDocument,
+  removeDocument,
+  removeFolder,
+  restoreDocumentFromAudit,
+  restoreDocumentVersion,
+  updateDocument,
+} from "../application/document.application.js";
+import { convertDocumentContent } from "../utils/convert-content.js";
+import { suggestCommitMessage } from "../suggest-commit-message.js";
+import { suggestDocumentMerge } from "../ai-merge.service.js";
+import { suggestMergeMessage } from "../suggest-merge-message.js";
+import { suggestMergeResolutions } from "../suggest-merge-resolutions.js";
+import { buildFolderSubtree } from "../../tree/tree.application.js";
+import { searchDocuments, tokenizeQuery } from "../../search/search.service.js";
+import {
+  listEmbeddingIndex,
+  rebuildEmbeddingIndex,
+} from "../../search/embedding-admin.js";
+import { isEmbeddingReady } from "../../search/embedding-model.js";
 import { ConvertDocumentRequest } from "../request/convert-document.request.js";
 import { CreateDocumentRequest } from "../request/create-document.request.js";
 import { EmbeddingIndexRequest } from "../request/embedding-index.request.js";
@@ -47,7 +77,10 @@ export class DocumentsController {
     @VisitorId() visitorId: string,
     @Query() query: ListDeletedDocumentsRequest,
   ) {
-    return docs.listDeletedDocs(visitorId, query.limit);
+    return listDeletedDocuments({
+      actorVisitorId: visitorId,
+      limit: query.limit ?? 50,
+    });
   }
 
   @Post("restore")
@@ -57,7 +90,10 @@ export class DocumentsController {
     @VisitorId() visitorId: string,
     @Body() body: RestoreDocumentRequest,
   ) {
-    return docs.restoreDocFromAudit(visitorId, body.auditId);
+    return restoreDocumentFromAudit({
+      actorVisitorId: visitorId,
+      auditId: body.auditId,
+    });
   }
 
   @Get()
@@ -65,11 +101,19 @@ export class DocumentsController {
     @OptionalVisitorId() visitorId: string | null,
     @Query() query: ListDocumentsRequest,
   ) {
-    return docs.listDocs({
-      domainId: query.domainId,
-      domainName: query.domainName,
-      visitorId,
-    });
+    let domainId = query.domainId;
+    if (query.domainName) {
+      const domain = findDomainByName(query.domainName);
+      if (!domain) {
+        throw new DocumentError(
+          "DOMAIN_NOT_FOUND",
+          `domain '${query.domainName}' not found`,
+          404,
+        );
+      }
+      domainId = domain.domain_id;
+    }
+    return listDocuments(domainId, visitorId);
   }
 
   @Post()
@@ -79,7 +123,7 @@ export class DocumentsController {
     @VisitorId() visitorId: string,
     @Body() body: CreateDocumentRequest,
   ) {
-    return docs.createDoc({
+    return createDocument({
       actorVisitorId: visitorId,
       fileName: body.fileName,
       content: body.content,
@@ -94,7 +138,7 @@ export class DocumentsController {
 
   @Post("convert")
   convert(@Body() body: ConvertDocumentRequest) {
-    return docs.convertContent(body);
+    return { content: convertDocumentContent(body) };
   }
 
   @Get("embedding-index")
@@ -102,7 +146,7 @@ export class DocumentsController {
     @OptionalVisitorId() visitorId: string | null,
     @Query() query: EmbeddingIndexRequest,
   ) {
-    return docs.embeddingIndex(visitorId, query.domainId);
+    return listEmbeddingIndex({ visitorId, domainId: query.domainId });
   }
 
   @Post("embedding-rebuild")
@@ -110,21 +154,29 @@ export class DocumentsController {
     @OptionalVisitorId() visitorId: string | null,
     @Body() body: EmbeddingRebuildRequest,
   ) {
-    return docs.embeddingRebuild(visitorId, body.documentIds);
+    return rebuildEmbeddingIndex({
+      visitorId,
+      documentIds: body.documentIds,
+    });
   }
 
   @Post("search")
-  search(
+  async search(
     @OptionalVisitorId() visitorId: string | null,
     @Body() body: SearchDocumentsRequest,
   ) {
-    return docs.searchDocs({
+    const results = await searchDocuments({
       query: body.query,
       visitorId,
       domainId: body.domainId,
       topN: body.topN,
       mode: body.mode,
     });
+    return {
+      results,
+      modelReady: isEmbeddingReady(),
+      tokens: tokenizeQuery(body.query),
+    };
   }
 
   @Get("folder/:folderId/children")
@@ -132,7 +184,7 @@ export class DocumentsController {
     @OptionalVisitorId() visitorId: string | null,
     @Param("folderId") folderId: string,
   ) {
-    return docs.folderChildren(folderId, visitorId);
+    return listFolderChildren(folderId, visitorId);
   }
 
   @Get("folder/:folderId/tree")
@@ -140,7 +192,9 @@ export class DocumentsController {
     @OptionalVisitorId() visitorId: string | null,
     @Param("folderId") folderId: string,
   ) {
-    return docs.folderTree(folderId, visitorId);
+    return buildFolderSubtree(folderId, visitorId, {
+      includeTypes: treeIncludeTypes(),
+    });
   }
 
   @Delete("folder/:folderDocumentId")
@@ -149,7 +203,7 @@ export class DocumentsController {
     @VisitorId() visitorId: string,
     @Param("folderDocumentId") folderDocumentId: string,
   ) {
-    return docs.deleteFolderDoc(visitorId, folderDocumentId);
+    return removeFolder({ actorVisitorId: visitorId, folderDocumentId });
   }
 
   @Get(":documentId/sync-status")
@@ -158,7 +212,11 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Query() query: SyncStatusRequest,
   ) {
-    return docs.syncStatus(documentId, query.localBaseCommitId, visitorId);
+    return getDocumentSyncStatus(
+      documentId,
+      query.localBaseCommitId,
+      visitorId,
+    );
   }
 
   @Get(":documentId/merge-context")
@@ -167,7 +225,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Query() query: MergeContextRequest,
   ) {
-    return docs.mergeContext(
+    return getDocumentMergeContext(
       documentId,
       query.localBaseCommitId,
       query.remoteCommitId,
@@ -180,7 +238,7 @@ export class DocumentsController {
     @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
   ) {
-    return docs.commitsList(documentId, visitorId);
+    return listDocumentCommits(documentId, visitorId);
   }
 
   @Get(":documentId/commits/:commitId")
@@ -189,7 +247,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Param("commitId") commitId: string,
   ) {
-    return docs.commitGet(documentId, commitId, visitorId);
+    return getDocumentCommit(documentId, commitId, visitorId);
   }
 
   @Post(":documentId/commits/:commitId/restore")
@@ -199,7 +257,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Param("commitId") commitId: string,
   ) {
-    return docs.commitRestore({
+    return restoreDocumentVersion({
       actorVisitorId: visitorId,
       documentId,
       commitId,
@@ -212,7 +270,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Query() query: GetDocumentRequest,
   ) {
-    return docs.readDoc(documentId, visitorId, query.format);
+    return getDocument(documentId, visitorId, query.format);
   }
 
   @Post(":documentId/move")
@@ -222,7 +280,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Body() body: MoveDocumentRequest,
   ) {
-    return docs.moveDoc({
+    return moveDocument({
       actorVisitorId: visitorId,
       documentId,
       parentId: body.parentId,
@@ -263,7 +321,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Body() body: SuggestCommitMessageRequest,
   ) {
-    return docs.suggestCommit({
+    return suggestCommitMessage({
       actorVisitorId: visitorId,
       documentId,
       content: body.content,
@@ -278,7 +336,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Body() body: SuggestDocumentMergeRequest,
   ) {
-    return docs.suggestMerge({
+    return suggestDocumentMerge({
       actorVisitorId: visitorId,
       documentId,
       localContent: body.localContent,
@@ -298,7 +356,7 @@ export class DocumentsController {
     if (typeof conflictMarkdown !== "string") {
       throw new BadRequestException("conflictMarkdown is required");
     }
-    return docs.suggestResolutions({
+    return suggestMergeResolutions({
       actorVisitorId: visitorId,
       documentId,
       conflictMarkdown,
@@ -312,7 +370,7 @@ export class DocumentsController {
     @Param("documentId") documentId: string,
     @Body() body: SuggestMergeMessageRequest,
   ) {
-    return docs.suggestMergeMsg({
+    return suggestMergeMessage({
       actorVisitorId: visitorId,
       documentId,
       localContent: body.localContent,
@@ -330,6 +388,6 @@ export class DocumentsController {
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
   ): void {
-    docs.deleteDoc(visitorId, documentId);
+    removeDocument({ actorVisitorId: visitorId, documentId });
   }
 }

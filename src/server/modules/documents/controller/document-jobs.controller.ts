@@ -17,7 +17,19 @@ import {
   VisitorId,
 } from "../../../nest/decorators/visitor.decorators.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
-import * as docs from "../application/documents.application.js";
+import { DocumentError } from "../../access/access-control.js";
+import {
+  getJobFile,
+  saveJobConfig,
+  saveMonitorConfig,
+} from "../../jobs/job-config.service.js";
+import {
+  cancelJobRunForDocument,
+  deleteJobData,
+  getJobData,
+  getJobRuns,
+  manualRunJob,
+} from "../../jobs/job-run.service.js";
 import { JobConfigPutRequest } from "../request/job-config.put.request.js";
 import { JobDataDeleteRequest } from "../request/job-data-delete.request.js";
 import { JobLimitRequest } from "../request/job-limit.request.js";
@@ -30,17 +42,17 @@ export class DocumentJobsController {
     @OptionalVisitorId() visitorId: string | null,
     @Param("documentId") documentId: string,
   ) {
-    return docs.jobConfigGet(documentId, visitorId);
+    return getJobFile(documentId, visitorId);
   }
 
   @Put(":documentId/job-config")
   @UseGuards(RequireVisitorGuard)
-  putConfig(
+  async putConfig(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
     @Body() body: JobConfigPutRequest,
   ) {
-    return docs.jobConfigPut({
+    const JobConfig = await saveJobConfig({
       actorVisitorId: visitorId,
       documentId,
       cron: body.cron,
@@ -48,11 +60,12 @@ export class DocumentJobsController {
       jobType: body.jobType,
       tableSchema: body.tableSchema,
     });
+    return { JobConfig };
   }
 
   @Put(":documentId/monitor-config")
   @UseGuards(RequireVisitorGuard)
-  putMonitor(
+  async putMonitor(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
     @Body() body: MonitorConfigPutRequest,
@@ -65,11 +78,12 @@ export class DocumentJobsController {
         e instanceof Error ? e.message : "rules required",
       );
     }
-    return docs.monitorConfigPut({
+    const MonitorConfig = await saveMonitorConfig({
       actorVisitorId: visitorId,
       documentId,
       rules,
     });
+    return { MonitorConfig };
   }
 
   @Get(":documentId/job-runs")
@@ -78,7 +92,7 @@ export class DocumentJobsController {
     @Param("documentId") documentId: string,
     @Query() query: JobLimitRequest,
   ) {
-    return docs.jobRunsGet(documentId, visitorId, query.limit);
+    return { runs: getJobRuns(documentId, query.limit, visitorId) };
   }
 
   @Get(":documentId/job-data")
@@ -87,7 +101,7 @@ export class DocumentJobsController {
     @Param("documentId") documentId: string,
     @Query() query: JobLimitRequest,
   ) {
-    return docs.jobDataGet(documentId, visitorId, query.limit);
+    return { points: getJobData(documentId, query.limit, visitorId) };
   }
 
   @Delete(":documentId/job-data")
@@ -97,7 +111,7 @@ export class DocumentJobsController {
     @Param("documentId") documentId: string,
     @Body() body: JobDataDeleteRequest,
   ) {
-    return docs.jobDataRemove({
+    return deleteJobData({
       actorVisitorId: visitorId,
       documentId,
       ids: body.ids,
@@ -112,7 +126,7 @@ export class DocumentJobsController {
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
   ) {
-    return docs.jobRunManual(documentId, visitorId);
+    return manualRunJob(documentId, visitorId);
   }
 
   @Post(":documentId/job-runs/:runId/cancel")
@@ -120,8 +134,16 @@ export class DocumentJobsController {
   cancel(
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
-    @Param("runId") runId: string,
+    @Param("runId") runIdRaw: string,
   ) {
-    return docs.jobRunCancel(documentId, runId, visitorId);
+    const runId = Number(runIdRaw);
+    if (!Number.isFinite(runId)) {
+      throw new DocumentError("BAD_REQUEST", "invalid runId", 400);
+    }
+    return cancelJobRunForDocument({
+      actorVisitorId: visitorId,
+      documentId,
+      jobRunningId: runId,
+    });
   }
 }

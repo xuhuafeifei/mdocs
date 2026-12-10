@@ -11,7 +11,11 @@ import {
 } from "@nestjs/common";
 import { VisitorId } from "../../../nest/decorators/visitor.decorators.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
-import * as docs from "../application/documents.application.js";
+import {
+  addDocumentInvite,
+  getDocumentInvites,
+  removeDocumentInvite,
+} from "../application/document.application.js";
 import { AddDocumentInviteRequest } from "../request/add-document-invite.request.js";
 
 @Controller("api/documents")
@@ -22,7 +26,7 @@ export class DocumentInvitesController {
     @VisitorId() visitorId: string,
     @Param("documentId") documentId: string,
   ) {
-    return docs.invitesList(documentId, visitorId);
+    return getDocumentInvites(documentId, visitorId);
   }
 
   @Post(":documentId/invites")
@@ -32,7 +36,7 @@ export class DocumentInvitesController {
     @Param("documentId") documentId: string,
     @Body() body: AddDocumentInviteRequest,
   ): void {
-    docs.inviteAdd(
+    addDocumentInvite(
       visitorId,
       documentId,
       body.targetVisitorId,
@@ -47,6 +51,6 @@ export class DocumentInvitesController {
     @Param("documentId") documentId: string,
     @Param("targetVisitorId") targetVisitorId: string,
   ): void {
-    docs.inviteRemove(visitorId, documentId, targetVisitorId);
+    removeDocumentInvite(visitorId, documentId, targetVisitorId);
   }
 }
