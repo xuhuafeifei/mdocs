@@ -183,7 +183,7 @@
   | 路径 | 符号 |
   |------|------|
   | `src/shared/batchSlotRanges.ts` | `validateBatchSlotRanges` `applyBatchSlotRangesToBlocks` |
-  | `src/server/agent/Agent/tools-lexical-lines.ts` | `update_slot` `insert_after_slot` `remove_slot` `batch_update_slots` `overwrite_all` |
+  | `src/server/modules/agent/core/tools/lexical-lines.ts` | `update_slot` `insert_after_slot` `remove_slot` `batch_update_slots` `overwrite_all` |
   | `src/web/app/DocumentEditor.tsx` | `MdocsDiffPlugin` `applyAgentDiffRef` `assertCanPublish` |
   | `src/web/app/lexical-lines/MdocsDiffPlugin.tsx` | 底部 Diff dock（写入短暂显示 / 悬停浮现） |
   | `src/web/app/lexical-lines/agentDiff.ts` | `ApplyAgentDiffOp` |
@@ -205,7 +205,7 @@
   | 路径 | 符号 |
   |------|------|
   | `src/web/app/SystemPromptDialog.tsx` | `SystemPromptDialog` |
-  | `src/server/agent/Agent/context-inspector.ts` | `buildContextInspector` |
+  | `src/server/modules/agent/core/run/context-inspector.ts` | `buildContextInspector` |
   | `src/web/app/AgentChatPanel.tsx` | `ContextUsageRing` `onShowPromptDetail` |
   | `src/web/app/App.tsx` | `systemPromptOpen` |
 - **需求**：[`../requirements/agent-prompt-inspector/`](../requirements/agent-prompt-inspector/)

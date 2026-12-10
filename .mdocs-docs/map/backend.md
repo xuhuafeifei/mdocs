@@ -24,16 +24,18 @@
 
 ### Agent 配置 / 附件
 
-- **关键词**：`agent_model_configs` `agent_attachments`
+- **关键词**：`agent_model_configs` `agent_attachments` `createAgentModel`
 - **定位**：
   | 路径 | 符号 |
   |------|------|
   | `src/server/modules/agent/entity/agent-model-config.entity.ts` | `AgentModelConfigs` |
   | `src/server/modules/agent/repo/agent-model-config.repo.ts` | `insertAgentModelConfig` `findAgentModelConfigById` |
+  | `src/server/modules/agent/config.ts` | `getVisitorAgentConfig` `upsertVisitorAgentConfig` `createAgentModel` `rowToConfig` |
+  | `src/server/nest/interceptors/agent-attachment-upload.interceptor.ts` | `AgentAttachmentUploadInterceptor` |
   | `src/server/modules/agent/entity/agent-attachment.entity.ts` | `AgentAttachments` |
   | `src/server/modules/agent/repo/agent-attachment.repo.ts` | `insertAgentAttachment` `persistAgentAttachments` |
-  | `src/server/modules/agent/Config/config.ts` | `rowToConfig`（表行 → 驼峰配置） |
-  | `src/server/modules/agent/attachments/store.ts` | `rowToMeta` |
+  | `src/server/modules/agent/core/attachments/store.ts` | `rowToMeta` |
+- **需求**：[`../requirements/agent-module-reshape/`](../requirements/agent-module-reshape/)（目录重整：`core/` + `integrations/`；配置出口 `config.ts`）
 
 ### Job 运行流水
 
@@ -96,48 +98,47 @@
 
 ### 上手 Agent / Model 配置
 
-- **关键词**：`agent` `DeepSeek` `agent_model_configs` `onboarding` `session` `get_document`
+- **关键词**：`agent` `DeepSeek` `agent_model_configs` `onboarding` `session` `get_document` `core/run`
+- **结论**：Nest 交付在 `controller/`+`application/`+`entity/`+`repo/`；运行时在 `core/`（`run` 为心）；模型配置出口为根上 `config.ts`（含 `createAgentModel`；jobs/suggest 只许碰此）；联网 HTTP 在 `integrations/`。
 - **定位**：
   | 路径 | 符号 |
   |------|------|
-  | `src/server/agent/Config/config.ts` | `getVisitorAgentConfig` `upsertVisitorAgentConfig` |
-  | `src/server/agent/Agent/run.ts` | `getAgentStatus` `runOnboardingChat` |
-  | `src/server/agent/Agent/run-pi-agent.ts` | `runPiAgent`（subscribe / prompt / bindAgentEvents） |
-  | `src/server/agent/Agent/run-manager.ts` | `startAgentRun` `subscribeAgentRun` `cancelAgentRun`（SSE 解耦后台跑） |
-  | `src/server/agent/Agent/run-store.ts` | run meta / events JSONL / 重启 interrupted |
-  | `src/server/agent/Agent/stream-events.ts` | `AgentStreamEvent` |
-  | `src/server/agent/Agent/tool-ui-effects.ts` | `createToolUiEffectsHandler`（tool→SSE） |
-  | `src/server/modules/agent/Agent/tool-call-ui.ts` | 工具卡片：`ToolCallCardParts`（summary/input/output/documentId）；读文档 ≤1万字；`AgentTraceStep` 上输入下输出 + 右侧文档链 |
-  | `src/server/agent/Agent/tool-deps.ts` | `ToolDeps` |
-  | `src/server/agent/Agent/session-manager.ts` | `listSessions` `createSession` `openSession` `renameSession` `setSessionPinned`（`domainId` / `pinned`） |
-  | `src/server/agent/Agent/tools-template.ts` | `manualTools` `accountTools` `choiceTools` `overwriteTools` `codingWriteTools` |
-  | `src/server/agent/Agent/tools-web.ts` | `web_search` / `web_fetch`（仅 `deepseekWeb` 注入时） |
-  | `src/server/agent/deepseek/web-tools-client.ts` | DeepSeek `POST /v1/tools/search|fetch` |
-  | `src/server/agent/Agent/tools-registry.ts` | `createToolsForMode(mode, deps)` |
-  | `src/server/agent/Agent/tools-choice.ts` | `askUserChoiceTool` |
-  | `src/server/agent/Agent/tools-overwrite.ts` | `overwriteDocumentTool` |
-  | `src/server/agent/Agent/tools-merge.ts` | `suggest_document_merge` / `suggest_document_merge_message` |
-  | `src/server/documents/ai-merge.service.ts` | `suggestDocumentMerge`（CLI/Agent 编排） |
-  | `src/server/agent/Agent/almost-empty.ts` | `isAlmostEmptyDocumentText` |
-  | `src/server/agent/Agent/choice-pending.ts` | `waitForUserChoice` `resolveUserChoice` |
-  | `src/server/agent/Agent/tools-documents.ts` | `searchDocumentsTool` `getDocumentTool` `listDocumentCommitsTool` `getDocumentCommitTool` 等 |
-  | `src/server/agent/Agent/tools-sheet.ts` | 工作簿多表：`sheet_*`（`append_rows` / `update_row` / `insert_rows_at` / `overwrite` / `get_styles` 等）+ tab CRUD |
-  | `src/shared/sheetDocument.ts` | `.sheet` v2：`sheets[]` + `activeSheetId`；`insertSheetRows` / `overwriteSheetTab` / `collectSheetCellStyles` |
-  | `src/server/agent/Agent/tools-documents.ts` | `renameDocumentTool`（同目录改 basename） |
+  | `src/server/modules/agent/config.ts` | `getVisitorAgentConfig` `upsertVisitorAgentConfig` |
+  | `src/server/modules/agent/config.ts` | `createAgentModel`（与访客配置同文件） |
+  | `src/server/modules/agent/core/run/run.ts` | `getAgentStatus` `runOnboardingChat` |
+  | `src/server/modules/agent/core/run/run-pi-agent.ts` | `runPiAgent` |
+  | `src/server/modules/agent/core/run/run-manager.ts` | `startAgentRun` `subscribeAgentRun` `cancelAgentRun` |
+  | `src/server/modules/agent/core/run/run-store.ts` | run meta / events JSONL |
+  | `src/server/modules/agent/core/run/stream-events.ts` | `AgentStreamEvent` |
+  | `src/server/modules/agent/core/tools/tool-ui-effects.ts` | `createToolUiEffectsHandler` |
+  | `src/server/modules/agent/core/tools/tool-call-ui.ts` | `ToolCallCardParts` |
+  | `src/server/modules/agent/core/tools/deps.ts` | `ToolDeps` |
+  | `src/server/modules/agent/core/session/session-manager.ts` | `listSessions` `createSession` `openSession` `renameSession` `setSessionPinned` |
+  | `src/server/modules/agent/core/tools/template.ts` | `manualTools` `accountTools` `choiceTools` `overwriteTools` |
+  | `src/server/modules/agent/core/tools/web.ts` | `web_search` / `web_fetch` |
+  | `src/server/modules/agent/integrations/web-search-client.ts` | DeepSeek `POST /v1/tools/search|fetch` |
+  | `src/server/modules/agent/core/tools/registry.ts` | `createToolsForMode(mode, deps)` |
+  | `src/server/modules/agent/core/tools/choice.ts` | `askUserChoiceTool` |
+  | `src/server/modules/agent/core/tools/overwrite.ts` | `overwriteDocumentTool` |
+  | `src/server/modules/agent/core/tools/merge.ts` | `suggest_document_merge` / `suggest_document_merge_message` |
+  | `src/server/modules/agent/core/tools/almost-empty.ts` | `isAlmostEmptyDocumentText` |
+  | `src/server/modules/agent/core/interaction/choice-pending.ts` | `waitForUserChoice` `resolveUserChoice` |
+  | `src/server/modules/agent/core/tools/documents.ts` | `searchDocumentsTool` `getDocumentTool` `renameDocumentTool` 等 |
+  | `src/server/modules/agent/core/tools/sheet.ts` | `sheet_*` |
+  | `src/shared/sheetDocument.ts` | `.sheet` v2 |
   | `src/server/modules/documents/application/document.application.ts` | `renameDocument` |
-  | `src/server/agent/Agent/tools-domains.ts` | `listDomainsTool` `createDomainTool` 等 |
-  | `src/server/agent/Agent/system-prompt.ts` | `buildSystemPrompt` |
-  | `src/server/routes/agent.routes.ts` | `buildAgentRouter`（含 `/choice` `/sessions` `/session/open`） |
-  | `src/server/db/repositories/agent-model-config.repo.ts` | `findAgentModelConfigByOwner` |
+  | `src/server/modules/agent/core/tools/domains.ts` | `listDomainsTool` `createDomainTool` 等 |
+  | `src/server/modules/agent/core/run/system-prompt.ts` | `buildSystemPrompt` |
+  | `src/server/modules/agent/application/agent.application.ts` | chat/session/config/skills 用例编排 |
   | `src/web/app/AgentConfigPanel.tsx` | `AgentConfigPanel` |
   | `src/web/app/AgentUserSkillsPanel.tsx` | 私人 skill CRUD |
   | `src/web/app/AgentSkillRefPicker.tsx` | 对话引用 skill |
   | `src/web/app/AgentChatPanel.tsx` | 历史列表 / 「+」新建 |
-  | `src/server/modules/plugins/skill-fs.ts` | `writeSkillFs` `listSkillsFs`（`tenant/{vid}/skills/<name>/SKILL.md`） |
-  | `src/server/modules/agent/Agent/user-skills.ts` | `listUserSkills` `resolveSkillExpandBlocks` |
-  | `src/server/agent/Agent/hydrate-messages.ts` | `hydrateSessionMessagesToPi`（含落盘 tool 交换） |
-  | `src/server/agent/Agent/session-tool-persist.ts` | `get_document` / `web_search` / `web_fetch` → jsonl `role:tool`；API 仍只回 user/assistant |
-- **需求**：[`../requirements/user-agent-skills/`](../requirements/user-agent-skills/)（已同意）
+  | `src/server/modules/plugins/skill-fs.ts` | `writeSkillFs` `listSkillsFs` |
+  | `src/server/modules/agent/core/skills/user-skills.ts` | `listUserSkills` `resolveSkillExpandBlocks` |
+  | `src/server/modules/agent/core/session/hydrate-messages.ts` | `hydrateSessionMessagesToPi` |
+  | `src/server/modules/agent/core/session/session-tool-persist.ts` | tool 结果落盘 |
+- **需求**：[`../requirements/user-agent-skills/`](../requirements/user-agent-skills/) · [`../requirements/agent-module-reshape/`](../requirements/agent-module-reshape/)（已同意）
 
 ### Agent MCP Client（HTTP + stdio）
 
@@ -159,10 +160,9 @@
 - **定位**：
   | 路径 | 符号 |
   |------|------|
-  | `src/server/agent/Agent/system-prompt.ts` | `assembleSystemPrompt` `buildSystemPrompt` |
-  | `src/server/agent/Agent/prompt-stats.ts` | `estimateTokens` `summarizePrompt` |
-  | `src/server/agent/Agent/context-inspector.ts` | `buildContextInspector` |
-  | `src/server/routes/agent.routes.ts` | `GET /system-prompt` |
+  | `src/server/modules/agent/core/run/system-prompt.ts` | `assembleSystemPrompt` `buildSystemPrompt` |
+  | `src/server/modules/agent/core/run/prompt-stats.ts` | `estimateTokens` `summarizePrompt` |
+  | `src/server/modules/agent/core/run/context-inspector.ts` | `buildContextInspector` |
 - **需求**：[`../requirements/agent-prompt-inspector/`](../requirements/agent-prompt-inspector/)
 
 ### 插件流水线 / 灵魂
@@ -174,20 +174,20 @@
   |------|------|
   | `src/server/plugins/plugin-paths.ts` | `pluginHomeDir` `visitorPluginDataDir` `visitorMcpFile` |
   | `src/server/plugins/plugin-cli.ts` | `runPluginCli` `listPluginHomeFiles` |
-  | `src/server/agent/Agent/tools-plugin-cli.ts` | `query_skill` `run_plugin_cli` `list_plugin_home` |
+  | `src/server/modules/agent/core/tools/plugin-cli.ts` | `query_skill` `run_plugin_cli` `list_plugin_home` |
   | `src/server/mcp/tenant-mcp-store.ts` | `listEnabledVisitorMcpServers` `upsertVisitorMcpServer` |
   | `src/server/plugins/skill-fs.ts` | `writeSkillFs` `listSkillsFs` |
   | `src/server/plugins/pipeline/parse.ts` | `parsePipelineYaml` |
   | `src/server/plugins/pipeline/executor.ts` | `runPipeline` `resolveUninstallSteps` |
   | `src/server/plugins/pipeline-job.ts` | `startPipelineJob` `getPipelineJob` |
-  | `src/server/agent/Agent/tools-pipeline.ts` | `pipelineTools`（`mode=plugin-pipeline`） |
-  | `src/server/agent/Agent/session-manager.ts` | `AgentSessionKind` 含 `plugin-pipeline` |
+  | `src/server/modules/agent/core/tools/pipeline.ts` | `pipelineTools`（`mode=plugin-pipeline`） |
+  | `src/server/modules/agent/core/session/session-manager.ts` | `AgentSessionKind` 含 `plugin-pipeline` |
   | `src/server/plugins/pipeline/pipeline-ai-tools.ts` | `executePipelineAiTool`（exec/download/fetch/submit） |
   | `src/server/plugins/pipeline/draft-normalize.ts` | `normalizeDraftYaml` |
   | `src/server/plugins/installed-store.ts` | `markPipelineInstalled` `markPipelineUninstalled` |
   | `src/server/plugins/pipeline/step-definitions.ts` | `listStepDefinitions`（Schema 驱动表单） |
   | `src/server/soul/load-for-agent.ts` | `loadSoulPromptSection` |
-  | `src/server/agent/Agent/skill-meta-prompt.ts` | `buildSkillMetaSection` |
+  | `src/server/modules/agent/core/skills/skill-meta-prompt.ts` | `buildSkillMetaSection` |
   | `src/server/plugins/engram-runtime.ts` | `engramProjectForVisitor` `ensureEngramProject` `migrateLegacyEngramInstall` |
 - **需求**：[`../requirements/plugin-pipeline/`](../requirements/plugin-pipeline/)
 
@@ -212,10 +212,10 @@
 - **定位**：
   | 路径 | 符号 |
   |------|------|
-  | `src/server/agent/attachments/capabilities.ts` | `assetCapabilities` `assertUploadAllowed` |
-  | `src/server/agent/attachments/parse/xlsx.ts` | `parseXlsx` |
-  | `src/server/agent/attachments/inject.ts` | `buildUserContentParts` |
-  | `src/server/agent/attachments/tools-read-attachment.ts` | `readAttachmentTool` |
+  | `src/server/modules/agent/core/attachments/capabilities.ts` | `assetCapabilities` `assertUploadAllowed` |
+  | `src/server/modules/agent/core/attachments/parse/xlsx.ts` | `parseXlsx` |
+  | `src/server/modules/agent/core/attachments/inject.ts` | `buildUserContentParts` |
+  | `src/server/modules/agent/core/attachments/tools-read-attachment.ts` | `readAttachmentTool` |
   | `src/web/app/AgentChatPanel.tsx` | `accept` |
   | `src/web/app/agent-file-mark.ts` | `fileMarkKind` |
 - **需求**：[`../requirements/agent-xlsx-attachment/`](../requirements/agent-xlsx-attachment/) · [`../requirements/agent-multimedia-assets/`](../requirements/agent-multimedia-assets/)
@@ -229,7 +229,7 @@
   | `src/server/search/document-index-manager.ts` | 正文+标题索引；语义尽力更新；`removeIndex`（删文清 FTS+语义，分步不互相拖垮）/ `rebuildDocument` / `backfillMissingEmbeddings` |
   | `src/server/search/search.service.ts` | `SearchMode`（auto/keyword/semantic）；两路 MATCH → 可选语义近邻 → 合并 → `canReadDocument` |
   | `src/server/modules/documents/controller/documents.controller.ts` | Nest：`POST /search`；`GET /embedding-index`；`POST /embedding-rebuild` |
-  | `src/server/agent/Agent/tools-documents.ts` | `searchDocumentsTool`（mode）；`listSemanticIndexTool`；`rebuildSemanticIndexTool`（可读即可索引） |
+  | `src/server/modules/agent/core/tools/documents.ts` | `searchDocumentsTool`（mode）；`listSemanticIndexTool`；`rebuildSemanticIndexTool` |
   | `src/server/search/embedding-model.ts` | 本地 GGUF 下载/load/`embedText` |
   | `src/server/search/embedding-store.ts` | chunk 写入与 cosine 近邻 |
   | `src/server/db/schema.ts` | `documents_fts*` + `document_embedding_chunks` |
@@ -260,7 +260,7 @@
   | `src/server/memes/store.ts` | `readMemeIndex` `listMemes` `resolveMeme` `addTenantMeme` `updateTenantMeme` `deleteTenantMeme` `syncSystemMemesFrom` |
   | `src/server/memes/prompt.ts` | `buildMemeCatalogSection`（最多 60 条，空库返回空串） |
   | `src/server/routes/memes.routes.ts` | `buildMemesRouter`（`/api/memes`） |
-  | `src/server/agent/Agent/system-prompt.ts` | 段落 id `memes`；`PromptBuilderOptions.memeCatalogSection` |
-  | `src/server/agent/Agent/run.ts` | 每轮 run 注入 |
+  | `src/server/modules/agent/core/run/system-prompt.ts` | 段落 id `memes`；`PromptBuilderOptions.memeCatalogSection` |
+  | `src/server/modules/agent/core/run/run.ts` | 每轮 run 注入 |
 - **需求**：[`../requirements/agent-memes/`](../requirements/agent-memes/) · **决策**：[`../decisions/019-agent-memes-builtin-placeholder.md`](../decisions/019-agent-memes-builtin-placeholder.md)
 

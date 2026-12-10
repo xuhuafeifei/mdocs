@@ -4,7 +4,7 @@
 import { assertCanWriteDocument } from "../access/access.js";
 import { findDocumentById } from "./service/document.service.js";
 import { DocumentError } from "../access/access-control";
-import { getVisitorAgentConfig } from "../agent/Config/config";
+import { getVisitorAgentConfig } from "../agent/config";
 import { PUBLISH_MESSAGE_MAX_LENGTH } from "../../../shared/publish-meta";
 import { contentToDiffText, roughUnifiedDiff } from "./suggest-commit-message";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -73,7 +73,7 @@ export async function suggestMergeMessage(params: {
     ? `\n\n--- vs base ---\n${roughUnifiedDiff(base, merged, Math.floor(DIFF_MAX / 2))}`
     : "";
 
-  const { createAgentModel } = await import("../agent/Agent/run");
+  const { createAgentModel } = await import("../agent/config");
   const { models, model } = createAgentModel(cfg);
   const context: Context = {
     systemPrompt: SYSTEM,

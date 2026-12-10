@@ -1,4 +1,4 @@
-import { getVisitorAgentConfig } from "../../agent/Config/config.js";
+import { getVisitorAgentConfig } from "../../agent/config.js";
 import { assertGraphAccess } from "../../access/access.js";
 import { DocumentError } from "../../access/access-control.js";
 import { getDb } from "../../../infra/db/connection.js";

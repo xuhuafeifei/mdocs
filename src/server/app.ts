@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getConfig } from "./infra/config/index.js";
 import { getDb } from "./infra/db/connection.js";
-import { bootstrapAgentRuns } from "./modules/agent/Agent/run-manager.js";
+import { bootstrapAgentRuns } from "./modules/agent/core/run/run-manager.js";
 import { bootstrapJobs } from "./modules/jobs/index.js";
 import { startIndexTimer } from "./modules/search/document-index-manager.js";
 import { ensureLocalEmbeddingModel } from "./modules/search/embedding-model.js";

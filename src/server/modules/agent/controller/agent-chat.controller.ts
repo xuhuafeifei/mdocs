@@ -11,8 +11,8 @@ import {
 import type { Response } from "express";
 import { VisitorId } from "../../../nest/decorators/visitor.decorators.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
-import type { AgentStreamEvent } from "../Agent/run.js";
-import { subscribeAgentRun } from "../Agent/run-manager.js";
+import type { AgentStreamEvent } from "../core/run/run.js";
+import { subscribeAgentRun } from "../core/run/run-manager.js";
 import {
   runCancel,
   runGet,

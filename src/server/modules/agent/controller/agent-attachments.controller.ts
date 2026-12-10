@@ -20,7 +20,7 @@ import {
   readAgentAttachment,
   saveAgentAttachment,
 } from "../application/agent.application.js";
-import { NestAgentAttachmentUploadInterceptor } from "../nest-agent-attachment-upload.interceptor.js";
+import { AgentAttachmentUploadInterceptor } from "../../../nest/interceptors/agent-attachment-upload.interceptor.js";
 
 @Controller("api/agent")
 @UseGuards(RequireVisitorGuard)
@@ -32,7 +32,7 @@ export class AgentAttachmentsController {
 
   @Post("attachments")
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(NestAgentAttachmentUploadInterceptor)
+  @UseInterceptors(AgentAttachmentUploadInterceptor)
   upload(
     @VisitorId() visitorId: string,
     @Req() req: Request,

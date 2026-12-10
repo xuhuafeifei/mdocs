@@ -246,7 +246,7 @@ async function runVisitorMigrate(flags: Flags): Promise<void> {
  */
 async function runAgentSessionRepair(flags: Flags): Promise<void> {
   const { repairAgentSessionsUnderDataDir } = await import(
-    "../modules/agent/Agent/session-manager.js"
+    "../modules/agent/core/session/session-manager.js"
   );
   const { MigrationError } = await import(
     "../modules/migrations/visitor-migration.service.js"

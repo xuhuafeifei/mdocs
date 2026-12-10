@@ -1,7 +1,7 @@
 import {
   getAgentContextUsageForApi,
   getAgentStatus,
-} from "../Agent/run.js";
+} from "../core/run/run.js";
 import {
   AgentRunActiveError,
   cancelAgentRun,
@@ -9,10 +9,10 @@ import {
   getRunPublic,
   startAgentRun,
   type AgentRunPublic,
-} from "../Agent/run-manager.js";
-import { buildContextInspector } from "../Agent/context-inspector.js";
-import { SessionCompactingError } from "../Agent/context-compact-lock.js";
-import { compactAgentSession } from "../Agent/context-compact.js";
+} from "../core/run/run-manager.js";
+import { buildContextInspector } from "../core/run/context-inspector.js";
+import { SessionCompactingError } from "../core/run/context-compact-lock.js";
+import { compactAgentSession } from "../core/run/context-compact.js";
 import {
   createAgentSessionForApi,
   getAgentSessionForApi,
@@ -20,22 +20,22 @@ import {
   openAgentSessionForApi,
   pinAgentSessionForApi,
   renameAgentSessionForApi,
-} from "../Agent/session-manager.js";
+} from "../core/session/session-manager.js";
 import {
   allowedUploadAccept,
   getAttachmentStore,
-} from "../attachments/index.js";
+} from "../core/attachments/index.js";
 import {
   cancelUserChoice,
   expireUserChoice,
   resolveUserChoice,
-} from "../Agent/choice-pending.js";
-import { resolveEditorDraft } from "../Agent/editor-draft-wait.js";
+} from "../core/interaction/choice-pending.js";
+import { resolveEditorDraft } from "../core/interaction/editor-draft-wait.js";
 import {
   cancelSkillForm,
   expireSkillForm,
   resolveSkillForm,
-} from "../Agent/skill-form-pending.js";
+} from "../core/skills/skill-form-pending.js";
 import {
   deleteVisitorAgentConfig,
   getVisitorAgentConfig,
@@ -43,7 +43,7 @@ import {
   setVisitorDefaultAgentConfig,
   toPublicAgentConfig,
   upsertVisitorAgentConfig,
-} from "../Config/config.js";
+} from "../config.js";
 import {
   createUserSkill,
   listUserSkills,
@@ -51,7 +51,7 @@ import {
   removeUserSkill,
   updateUserSkill,
   USER_SKILL_BODY_MAX_CHARS,
-} from "../Agent/user-skills.js";
+} from "../core/skills/user-skills.js";
 import { useLogger } from "../../../infra/logger/logger.js";
 import {
   AgentError,
@@ -60,7 +60,7 @@ import {
   agentForbidden,
   agentNotFound,
 } from "../agent-error.js";
-import { parseAgentMode, type AgentModeParam } from "../agent-mode.js";
+import { parseAgentMode, type AgentModeParam } from "../core/run/agent-mode.js";
 
 const log = useLogger("agent");
 

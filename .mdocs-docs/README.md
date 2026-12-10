@@ -36,6 +36,7 @@
 
 | 需求夹 | 说明 |
 |--------|------|
+| `agent-module-reshape` | **已同意 / 已实现**：`core/` + `integrations/`；`config.ts` 含 `createAgentModel`；上传 Interceptor 在 `nest/interceptors/` — [需求分析](./requirements/agent-module-reshape/需求分析.md) · [设计契约](./requirements/agent-module-reshape/设计契约.md) · [代码索引](./requirements/agent-module-reshape/代码索引.md) |
 | `hide-agent-entry` | **已同意 / 已实现**：通用设置隐藏 AI 入口 + `hide_agent_entry` tool（localStorage）— [需求分析](./requirements/hide-agent-entry/需求分析.md) · [设计契约](./requirements/hide-agent-entry/设计契约.md) · [代码索引](./requirements/hide-agent-entry/代码索引.md) |
 | `sticky-notes` | **讨论中**：私人速记便签。只记功能判断，设计契约未写 — [需求分析](./requirements/sticky-notes/需求分析.md) |
 | `entity-table-alignment` | **A/B/C 主项已核验**（B3/C3 已收口）— [核对清单](./requirements/entity-table-alignment/核对清单.md) |

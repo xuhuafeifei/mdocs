@@ -9,7 +9,7 @@
 import { assertCanWriteDocument } from "../access/access.js";
 import { findDocumentById } from "./service/document.service.js";
 import { DocumentError } from "../access/access-control";
-import { getVisitorAgentConfig } from "../agent/Config/config";
+import { getVisitorAgentConfig } from "../agent/config";
 import { canAiMerge } from "../../../shared/file-type-policy";
 import type { AssistantMessage, Context, TextContent } from "@earendil-works/pi-ai";
 
@@ -199,7 +199,7 @@ export async function suggestMergeResolutions(params: {
       })
       .join("\n\n");
 
-    const { createAgentModel } = await import("../agent/Agent/run");
+    const { createAgentModel } = await import("../agent/config");
     const { models, model } = createAgentModel(cfg);
     const context: Context = {
       systemPrompt: SYSTEM,
