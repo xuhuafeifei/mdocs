@@ -2536,7 +2536,7 @@
   scrollbar-width: thin;
 }
 
-/* 帮写增量：略高一点，末尾光标提示还在写 */
+/* 流式工具输出：略高一点，末尾光标提示还在写 */
 .mdocs-agent-tool-call-detail.scrollable.grow {
   max-height: 12em;
 }
@@ -7698,7 +7698,7 @@ strong.label {
   padding: 0;
 }
 
-/* —— 帮写全屏层 —— */
+/* —— AI 写回全屏层（遗留样式） —— */
 .mdocs-ai-write-overlay {
   position: fixed;
   inset: 0;

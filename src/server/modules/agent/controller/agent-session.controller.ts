@@ -3,7 +3,6 @@ import { VisitorId } from "../../../nest/decorators/visitor.decorators.js";
 import { RequireVisitorGuard } from "../../../nest/guards/require-visitor.guard.js";
 import {
   contextUsage,
-  sessionBindDocument,
   sessionCompact,
   sessionGet,
   sessionOpen,
@@ -21,9 +20,8 @@ export class AgentSessionController {
   getSession(
     @VisitorId() visitorId: string,
     @Query("mode") mode?: string,
-    @Query("documentId") documentId?: string,
   ) {
-    return sessionGet(visitorId, mode, documentId);
+    return sessionGet(visitorId, mode);
   }
 
   @Get("context-usage")
@@ -43,9 +41,8 @@ export class AgentSessionController {
   list(
     @VisitorId() visitorId: string,
     @Query("mode") mode?: string,
-    @Query("documentId") documentId?: string,
   ) {
-    return sessionsList(visitorId, mode, documentId);
+    return sessionsList(visitorId, mode);
   }
 
   @Post("sessions")
@@ -80,13 +77,5 @@ export class AgentSessionController {
   @Post("session/open")
   open(@VisitorId() visitorId: string, @Body() body: Record<string, unknown>) {
     return sessionOpen(visitorId, body ?? {});
-  }
-
-  @Post("session/bind-document")
-  bindDocument(
-    @VisitorId() visitorId: string,
-    @Body() body: Record<string, unknown>,
-  ) {
-    return sessionBindDocument(visitorId, body ?? {});
   }
 }

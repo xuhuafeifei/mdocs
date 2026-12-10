@@ -145,29 +145,6 @@ describe("createToolsForMode", () => {
     ]);
   });
 
-  it("coding: manual + account + choice + coding_write, no overwrite", () => {
-    expect(
-      createToolsForMode("coding", {
-        ...baseDeps,
-        skills: stubSkills,
-        coding: {
-          documentId: "d1",
-          workingMarkdown: "",
-          baseMarkdown: "",
-        },
-      }).map((t) => t.name),
-    ).toEqual([
-      ...MANUAL_NAMES,
-      ...UTILITY_NAMES,
-      ...STRUCTURE_NAMES,
-      "ask_user_choice",
-      "get_working_document",
-      "set_markdown_document",
-      ...USER_SKILL_NAMES,
-      ...PLUGIN_CLI_NAMES,
-    ]);
-  });
-
   it("plugin-pipeline includes query_skill and run_plugin_cli", () => {
     const names = createToolsForMode("plugin-pipeline", {
       ...baseDeps,
@@ -185,7 +162,4 @@ describe("createToolsForMode", () => {
     expect(names).toContain("install_pipeline");
   });
 
-  it("coding without coding ctx throws", () => {
-    expect(() => createToolsForMode("coding", baseDeps)).toThrow(/coding ctx/);
-  });
 });

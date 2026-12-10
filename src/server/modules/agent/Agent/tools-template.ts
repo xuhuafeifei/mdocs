@@ -36,10 +36,6 @@ import { documentEditTools } from "./tools-document-edit";
 import { documentMergeTools } from "./tools-merge";
 import { editorDraftTools } from "./tools-editor-draft";
 import { sheetTools } from "./tools-sheet";
-import {
-  getWorkingDocumentTool,
-  setMarkdownDocumentTool,
-} from "./tools-coding";
 import { lexicalLinesTools } from "./tools-lexical-lines";
 import { pluginCliTools } from "./tools-plugin-cli";
 import { userSkillTools } from "./tools-user-skills";
@@ -56,7 +52,7 @@ export function manualTools(deps: ToolDeps): AgentTool[] {
   return [mdocsManualOutlineTool(deps), mdocsManualContentTool(deps)];
 }
 
-/** 与账号无关的轻量工具（Ask / 帮写都挂） */
+/** 与账号无关的轻量工具 */
 export function utilityTools(deps: ToolDeps): AgentTool[] {
   return [
     getNowTool(),
@@ -105,10 +101,6 @@ export function overwriteTools(deps: ToolDeps): AgentTool[] {
     ...documentMergeTools(deps),
     ...lexicalLinesTools(deps),
   ];
-}
-
-export function codingWriteTools(deps: ToolDeps): AgentTool[] {
-  return [getWorkingDocumentTool(deps), setMarkdownDocumentTool(deps)];
 }
 
 /** 私人用户 skill CRUD（list/create/update/delete；create/update 出表单卡） */

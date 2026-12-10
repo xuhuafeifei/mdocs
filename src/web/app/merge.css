@@ -473,7 +473,7 @@
   white-space: pre-wrap;
 }
 
-/* === 单栏 inline（与帮写同构） === */
+/* === 单栏 inline（与贴边助手同构） === */
 .mdocs-merge-body--inline {
   display: flex;
   flex-direction: column;

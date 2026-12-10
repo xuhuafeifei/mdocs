@@ -16,7 +16,6 @@ import {
 
 describe("toolCallLabel", () => {
   it("maps known tools and falls back to raw name", () => {
-    expect(toolCallLabel("set_markdown_document")).toBe("写入帮写正文");
     expect(toolCallLabel("overwrite_document")).toBe("覆写文档");
     expect(toolCallLabel("get_editor_draft")).toBe("读取本地草稿");
     expect(toolCallLabel("suggest_document_merge")).toBe("AI 合并文档冲突");
@@ -30,8 +29,8 @@ describe("toolCallLabel", () => {
 
 describe("isWriteTool", () => {
   it("marks content-writing tools", () => {
-    expect(isWriteTool("set_markdown_document")).toBe(true);
     expect(isWriteTool("overwrite_document")).toBe(true);
+    expect(isWriteTool("overwrite_all")).toBe(true);
     expect(isWriteTool("sheet_overwrite")).toBe(true);
     expect(isWriteTool("search_documents")).toBe(false);
   });
@@ -66,7 +65,7 @@ describe("formatWriteToolDetail", () => {
 describe("writeToolBodyText", () => {
   it("reads markdown / content / sheet rows", () => {
     expect(
-      writeToolBodyText("set_markdown_document", { markdown: "# hi" }),
+      writeToolBodyText("overwrite_all", { markdown: "# hi" }),
     ).toBe("# hi");
     expect(
       writeToolBodyText("overwrite_document", { content: "正文" }),
@@ -80,12 +79,12 @@ describe("writeToolBodyText", () => {
 });
 
 describe("toolCallPreparingDetail", () => {
-  it("grows overwrite/coding body incrementally instead of tail-only", () => {
+  it("grows overwrite body incrementally instead of tail-only", () => {
     expect(toolCallPreparingDetail("overwrite_document", {})).toBe(
       "正在写入…",
     );
-    const detail = toolCallPreparingDetail("set_markdown_document", {
-      markdown: "第一段引言。\n第二段正在往下写。",
+    const detail = toolCallPreparingDetail("overwrite_document", {
+      content: "第一段引言。\n第二段正在往下写。",
     });
     expect(detail).toBeDefined();
     expect(detail!).toContain("约 16 字");
@@ -123,14 +122,13 @@ describe("toolCallPreparingDetail", () => {
 });
 
 describe("toolCallDetailFromArgs", () => {
-  it("summarizes markdown write with scrollable body", () => {
-    const detail = toolCallDetailFromArgs("set_markdown_document", {
+  it("summarizes overwrite_all with scrollable body", () => {
+    const detail = toolCallDetailFromArgs("overwrite_all", {
       markdown: "# 标题\n\n正文一段",
     });
     expect(detail).toContain("写入中");
     expect(detail).toContain("# 标题");
     expect(detail).toContain("正文一段");
-    expect(detail).toMatch(/\d+ 字/);
   });
 
   it("summarizes overwrite with content preview", () => {
@@ -188,17 +186,6 @@ describe("toolCallErrorDetail", () => {
 });
 
 describe("toolCallDetailFromResult", () => {
-  it("keeps scrollable body for set_markdown_document", () => {
-    const detail = toolCallDetailFromResult(
-      "set_markdown_document",
-      { details: { markdown: "## 草稿\nhello\nworld" } },
-      "fallback",
-    );
-    expect(detail).toMatch(/^已写入 · \d+ 字/);
-    expect(detail).toContain("## 草稿");
-    expect(detail).toContain("hello");
-  });
-
   it("reuses args preview when overwrite result has no body", () => {
     const detail = toolCallDetailFromResult(
       "overwrite_document",

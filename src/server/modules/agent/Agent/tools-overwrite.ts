@@ -14,7 +14,7 @@ import { canOverwrite, getPolicy } from "../../../../shared/file-type-policy";
 import { documentChangedNotice } from "./session-tool-persist";
 
 /**
- * 已有正文时的落地方式。不再有「帮写」中转：两种方式都直接作用在当前编辑器，
+ * 已有正文时的落地方式：两种都直接作用在当前编辑器，
  * 区别只是改动先变成可审阅的 Diff，还是立刻生效。
  */
 const DIFF_OPTION = "先看 Diff 再定";
@@ -30,7 +30,7 @@ function classifyChoice(choice: string): "diff" | "overwrite" | "cancel" {
     t.includes("diff") ||
     t.includes("差异") ||
     t.includes("审阅") ||
-    t.includes("帮写")
+    t.includes("帮写") // 旧选择卡文案
   ) {
     return "diff";
   }
@@ -80,7 +80,7 @@ function doOverwrite(params: {
 }
 
 /**
- * Ask 覆写：空文直写；有正文则请用户选「直接覆写 / 打开帮写 / 取消」。
+ * Ask 覆写：空文直写；有正文则请用户选「先看 Diff 再定 / 直接覆盖 / 取消」。
  * md → content 必须是 Markdown；html → content 必须是 HTML。不做格式互转。
  */
 export function overwriteDocumentTool({

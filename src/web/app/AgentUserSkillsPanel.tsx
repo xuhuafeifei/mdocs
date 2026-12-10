@@ -149,7 +149,7 @@ export function AgentUserSkillsPanel() {
       <div className="mdocs-settings-cards">
         <div className="mdocs-settings-card">
           <p className="mdocs-settings-item-desc mdocs-agent-skills-lead">
-            私人提示词宏。名称对本账号唯一，仅英文、数字、下划线和连字符；智能助手 / 帮写里按名称引用。
+            私人提示词宏。名称对本账号唯一，仅英文、数字、下划线和连字符；智能助手里按名称引用。
           </p>
 
           {error ? <p className="mdocs-agent-skills-error">{error}</p> : null}

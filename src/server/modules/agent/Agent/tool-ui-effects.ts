@@ -270,17 +270,6 @@ export function createToolUiEffectsHandler(onEvent: (event: AgentStreamEvent) =>
       return;
     }
 
-    if (event.toolName === "get_working_document") {
-      // tool_call 卡片已覆盖
-      return;
-    }
-
-    if (event.toolName === "set_markdown_document") {
-      const markdown = String(details?.markdown ?? "");
-      onEvent({ type: "markdown_set", markdown });
-      // 进度/摘要已由 tool_call 卡片展示；这里只推右侧提案，不再叠一句空 notice
-    }
-
     if (event.toolName === "set_document_lexical_lines") {
       const documentId = String(details?.documentId ?? "").trim();
       const mode =

@@ -20,7 +20,7 @@ import { ATTACHMENT_READ_TOOL } from "../attachments/session-rows";
 
 export const LOAD_USER_SKILL_TOOL = "load_user_skill";
 
-/** read_attachment 只在 normal / coding 模式注册（utilityTools）；pipeline 模式没有 */
+/** read_attachment 只在 normal 模式注册（utilityTools）；pipeline 模式没有 */
 function attachmentToolAvailable(kind?: AgentSessionKind): boolean {
   return kind !== "plugin-pipeline";
 }

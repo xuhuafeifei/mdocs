@@ -10,7 +10,7 @@ import {
 } from "./file-type-policy.js";
 
 describe("file-type-policy", () => {
-  it("html：可见、可移动、不进 FTS/图谱；aiWrite + comments 开", () => {
+  it("html：可见、可移动、不进 FTS/图谱；comments 开", () => {
     const p = getPolicy(FILE_TYPE.HTML);
     expect(p.treeVisible).toBe(true);
     expect(p.movable).toBe(true);
@@ -20,14 +20,12 @@ describe("file-type-policy", () => {
     expect(p.textExtract).toBe("raw");
     expect(p.draftKind).toBe("html");
     expect(p.mergePipeline).toBe("raw-text");
-    expect(p.aiWrite).toBe(true);
     expect(p.comments).toBe(true);
     expect((p as { editor?: unknown }).editor).toBeUndefined();
   });
 
-  it("md：aiWrite + comments 开", () => {
+  it("md：comments 开", () => {
     const p = getPolicy(FILE_TYPE.DOCUMENT);
-    expect(p.aiWrite).toBe(true);
     expect(p.comments).toBe(true);
     expect((p as { editor?: unknown }).editor).toBeUndefined();
   });
@@ -49,7 +47,7 @@ describe("file-type-policy", () => {
     ]);
   });
 
-  it("sheet：可见、可移动；aiWrite 关；.sheet + whole-document merge", () => {
+  it("sheet：可见、可移动；.sheet + whole-document merge", () => {
     const p = getPolicy(FILE_TYPE.SHEET);
     expect(p.treeVisible).toBe(true);
     expect(p.movable).toBe(true);
@@ -58,7 +56,6 @@ describe("file-type-policy", () => {
     expect(p.writeNormalize).toBe("raw");
     expect(p.draftKind).toBe("sheet");
     expect(p.mergePipeline).toBe("whole-document");
-    expect(p.aiWrite).toBe(false);
     expect(p.comments).toBe(true);
   });
 

@@ -299,7 +299,7 @@ interface DocumentEditorProps {
   onDelete: () => Promise<void>;
   /** Called by App.tsx before navigation to flush pending changes */
   saveBeforeNavRef?: React.MutableRefObject<(() => Promise<void>) | undefined>;
-  /** 帮写进场：导出官方 Markdown（非 convert 纯文本近似） */
+  /** 导出官方 Markdown（非 convert 纯文本近似） */
   exportMarkdownRef?: React.MutableRefObject<(() => string) | undefined>;
   /** 智能助手 batch / 按块提案：导出当前 live Lexical JSON（与门牌一致） */
   exportLexicalJsonRef?: React.MutableRefObject<(() => string | null) | undefined>;
@@ -320,7 +320,7 @@ interface DocumentEditorProps {
   commentPanelOpen: boolean;
   /** 评论数量 */
   commentCount: number;
-  /** 窄屏阅读壳：浮条 header，隐藏域/帮写等编辑向控件 */
+  /** 窄屏阅读壳：浮条 header，隐藏域切换等编辑向控件 */
   readerChrome?: boolean;
   /** 打开左侧目录抽屉 */
   onOpenMobileNav?: () => void;

@@ -305,7 +305,7 @@ export function AgentConfigPanel() {
       <div className="mdocs-settings-cards">
         {!loading && configs.length > 0 ? (
           <div className="mdocs-settings-card mdocs-agent-config-card">
-            <p className="mdocs-agent-config-lead">选择默认配置后，智能助手与帮写将使用该模型。</p>
+            <p className="mdocs-agent-config-lead">选择默认配置后，智能助手将使用该模型。</p>
             <ul className="mdocs-agent-config-list">
               {configs.map((cfg) => (
                 <li key={cfg.id} className="mdocs-agent-config-item">
@@ -352,7 +352,7 @@ export function AgentConfigPanel() {
           <div className="mdocs-settings-card mdocs-agent-config-card">
             <p className="mdocs-agent-config-lead">
               {formMode === "create" ? "新建模型配置。" : "编辑模型配置。"}
-              可以保存多套，勾选一条作为默认。智能助手和帮写使用默认那套。
+              可以保存多套，勾选一条作为默认。智能助手使用默认那套。
             </p>
             <div className="mdocs-agent-form">
               <div className="mdocs-agent-kind-tabs" role="tablist" aria-label="配置方式">

@@ -33,7 +33,6 @@ export type AgentStreamEvent =
       /** web_search 完成态：结构化结果供前端卡片展示 */
       webResults?: AgentWebSearchResults;
     }
-  | { type: "markdown_set"; markdown: string }
   /** 智能助手按块提案（不写盘）；前端 LexicalDiff 审阅 */
   | {
       type: "lexical_lines_set";

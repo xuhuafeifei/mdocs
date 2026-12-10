@@ -151,7 +151,6 @@ function updateStatus(run: LiveRun, status: AgentRunStatus, reason?: string): vo
 }
 
 function resolveAgentMode(raw?: AgentMode): AgentMode {
-  if (raw === "coding") return "coding";
   if (raw === "plugin-pipeline") return "plugin-pipeline";
   return "normal";
 }
@@ -159,13 +158,10 @@ function resolveAgentMode(raw?: AgentMode): AgentMode {
 export async function resolveSessionForChat(params: {
   visitorId: string;
   mode: AgentMode;
-  documentId?: string | null;
 }): Promise<{ sessionId: string }> {
   const kind = sessionKindFromMode(params.mode);
   const mgr = new AgentSessionManager(params.visitorId, { kind });
-  const { sessionId } = await mgr.loadLastOpenedMessages(
-    params.mode === "coding" ? params.documentId ?? null : undefined,
-  );
+  const { sessionId } = await mgr.loadLastOpenedMessages();
   return { sessionId };
 }
 
@@ -209,9 +205,6 @@ export async function startAgentRun(params: {
   mode?: AgentMode;
   skillNames?: string[];
   assetIds?: string[];
-  documentId?: string | null;
-  workingMarkdown?: string;
-  baseMarkdown?: string;
   references?: AgentUiReferences | null;
   pipelineCurrentYaml?: string | null;
 }): Promise<{ run: AgentRunPublic }> {
@@ -221,7 +214,6 @@ export async function startAgentRun(params: {
   const { sessionId } = await resolveSessionForChat({
     visitorId: params.visitorId,
     mode,
-    documentId: params.documentId,
   });
 
   const sessionMgr = new AgentSessionManager(params.visitorId, {
@@ -244,7 +236,6 @@ export async function startAgentRun(params: {
     sessionId,
     visitorId: params.visitorId,
     mode,
-    documentId: mode === "coding" ? params.documentId ?? null : undefined,
     status: "running",
     startedAt: startedAt.toISOString(),
     deadlineAt: deadlineAt.toISOString(),
@@ -284,9 +275,6 @@ export async function startAgentRun(params: {
         mode,
         skillNames: params.skillNames,
         assetIds: params.assetIds,
-        documentId: params.documentId,
-        workingMarkdown: params.workingMarkdown,
-        baseMarkdown: params.baseMarkdown,
         references: params.references,
         pipelineCurrentYaml: params.pipelineCurrentYaml,
         signal: ac.signal,

@@ -8,7 +8,7 @@ const API_TYPES = [
 ] as const;
 
 /**
- * 智能助手 / 帮写内嵌 API Key 配置，避免跳转设置页。
+ * 智能助手内嵌 API Key 配置，避免跳转设置页。
  * 支持 DeepSeek 预设和自定义供应商两种模式。
  */
 export function AgentApiKeyInlineSetup(props: {

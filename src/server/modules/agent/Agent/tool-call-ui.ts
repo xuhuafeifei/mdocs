@@ -23,8 +23,6 @@ const TOOL_LABELS: Record<string, string> = {
   get_editor_draft: "读取本地草稿",
   suggest_document_merge: "AI 合并文档冲突",
   suggest_document_merge_message: "生成合并说明",
-  get_working_document: "读取帮写工作稿",
-  set_markdown_document: "写入帮写正文",
   set_document_lexical_lines: "按块设置提案",
   update_slot: "更新文档块",
   insert_after_slot: "在块后插入",
@@ -70,7 +68,6 @@ const WRITE_TOOLS = new Set([
   "overwrite_document",
   "append_document",
   "replace_document_markdown",
-  "set_markdown_document",
   "set_document_lexical_lines",
   "update_slot",
   "insert_after_slot",
@@ -246,9 +243,6 @@ export function writeToolBodyText(toolName: string, source: unknown): string {
   const a = asRecord(source);
   if (!a) return "";
 
-  if (toolName === "set_markdown_document") {
-    return String(a.markdown ?? "");
-  }
   if (
     toolName === "update_slot" ||
     toolName === "insert_after_slot" ||
@@ -331,9 +325,8 @@ export function toolCallPreparingDetail(
     const body = writeToolBodyText(toolName, args);
     const hint = bodyLenHint(body);
     const meta = hint ? `正在写入 · ${hint}` : "正在写入…";
-    // 帮写/覆写正文：全文增量生长；表格等仍用尾巴闪过
+    // 覆写正文：全文增量生长；表格等仍用尾巴闪过
     const mode =
-      toolName === "set_markdown_document" ||
       toolName === "overwrite_document" ||
       toolName === "append_document" ||
       toolName === "replace_document_markdown"
@@ -357,11 +350,6 @@ export function toolCallDetailFromArgs(
 
   if (isWriteTool(toolName)) {
     const body = writeToolBodyText(toolName, a);
-    if (toolName === "set_markdown_document") {
-      const meta = body ? `写入中 · ${body.length} 字` : "写入中";
-      // 执行中仍用 grow，避免从增量全文突然砍成开头截断
-      return formatWriteToolDetail(meta, body, "grow");
-    }
     if (toolName === "overwrite_document") {
       const id = String(a.documentId ?? "").trim();
       const parts = [
@@ -573,15 +561,6 @@ export function toolCallDetailFromResult(
 ): string | undefined {
   const details = asRecord(asRecord(result)?.details) ?? asRecord(result);
   if (!details) return fallback;
-
-  if (toolName === "set_markdown_document") {
-    const md =
-      writeToolBodyText(toolName, details) || previewFromFallback(fallback);
-    if (md) {
-      return formatWriteToolDetail(`已写入 · ${md.length} 字`, md, "grow");
-    }
-    return fallback ?? "已写入帮写正文";
-  }
 
   if (toolName === "overwrite_document") {
     const status = String(details.status ?? "");

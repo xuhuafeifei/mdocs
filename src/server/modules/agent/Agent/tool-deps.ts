@@ -1,13 +1,6 @@
 import type { SkillLoader } from "../Skill/skill-loader";
 import type { AgentStreamEvent } from "./stream-events";
 
-/** 本轮请求里前端带来的帮写 buffer（不在磁盘） */
-export type CodingDocContext = {
-  documentId: string | null;
-  workingMarkdown: string;
-  baseMarkdown: string;
-};
-
 /** DeepSeek Search/Fetch：仅 kind=deepseek 时注入 */
 export type DeepSeekWebCreds = {
   apiKey: string;
@@ -38,8 +31,6 @@ export type ToolDeps = {
   signal?: AbortSignal;
   /** 手册；缺省则 template 的 manual 集合为空 */
   skills?: SkillLoader | null;
-  /** coding 读写 buffer */
-  coding?: CodingDocContext;
   /** 有值时注册 web_search / web_fetch */
   deepseekWeb?: DeepSeekWebCreds;
   /** 当前 UI 打开的文档（get_editor_draft 缺省 documentId） */

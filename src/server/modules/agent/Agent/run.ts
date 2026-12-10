@@ -77,7 +77,6 @@ export function getAgentStatus(visitorId: string) {
  * 流式进度经 onEvent 上抛；context_usage / done 在跑完后由本函数发出。
  */
 function resolveAgentMode(raw?: AgentMode): AgentMode {
-  if (raw === "coding") return "coding";
   if (raw === "plugin-pipeline") return "plugin-pipeline";
   return "normal";
 }
@@ -92,10 +91,6 @@ export async function runOnboardingChat(params: {
   skillIds?: string[];
   /** 本轮聊天附件 id（staging → persist） */
   assetIds?: string[];
-  /** coding：本轮前端工作稿（请求体携带） */
-  documentId?: string | null;
-  workingMarkdown?: string;
-  baseMarkdown?: string;
   /** normal：当前 UI 域/文 reference（不作权限校验） */
   references?: AgentUiReferences | null;
   /** plugin-pipeline：右侧当前草稿 YAML */
@@ -160,15 +155,6 @@ export async function runOnboardingChat(params: {
           },
         }
       : {}),
-    ...(mode === "coding"
-      ? {
-          coding: {
-            documentId: params.documentId ?? null,
-            workingMarkdown: params.workingMarkdown ?? "",
-            baseMarkdown: params.baseMarkdown ?? "",
-          },
-        }
-      : {}),
     ...(pipelineCtx ? { pipeline: pipelineCtx } : {}),
   });
 
@@ -207,14 +193,11 @@ export async function runOnboardingChat(params: {
     await maybeCompactBeforeChat({
       visitorId,
       kind: sessionKind,
-      documentId: mode === "coding" ? params.documentId ?? null : undefined,
       onEvent,
     });
 
     const { sessionId, messages: history } =
-      await sessionManager.loadLastOpenedMessages(
-        mode === "coding" ? params.documentId ?? null : undefined,
-      );
+      await sessionManager.loadLastOpenedMessages();
 
     const prepared =
       assetIds.length > 0

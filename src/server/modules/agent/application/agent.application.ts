@@ -14,7 +14,6 @@ import { buildContextInspector } from "../Agent/context-inspector.js";
 import { SessionCompactingError } from "../Agent/context-compact-lock.js";
 import { compactAgentSession } from "../Agent/context-compact.js";
 import {
-  bindCodingSessionDocumentForApi,
   createAgentSessionForApi,
   getAgentSessionForApi,
   listAgentSessionsForApi,
@@ -61,7 +60,7 @@ import {
   agentForbidden,
   agentNotFound,
 } from "../agent-error.js";
-import { parseAgentMode, parseDocumentId, type AgentModeParam } from "../agent-mode.js";
+import { parseAgentMode, type AgentModeParam } from "../agent-mode.js";
 
 const log = useLogger("agent");
 
@@ -266,14 +265,9 @@ export function skillsRemove(visitorId: string, idRaw: string) {
   }
 }
 
-export async function sessionGet(
-  visitorId: string,
-  modeRaw: unknown,
-  documentIdRaw: unknown,
-) {
+export async function sessionGet(visitorId: string, modeRaw: unknown) {
   const mode = parseAgentMode(modeRaw);
-  const documentId = mode === "coding" ? parseDocumentId(documentIdRaw) : undefined;
-  const data = await getAgentSessionForApi(visitorId, mode, documentId ?? null);
+  const data = await getAgentSessionForApi(visitorId, mode);
   const activeRun = getActiveRunForSession(visitorId, data.sessionId);
   return { ...data, activeRun: activeRun ?? null };
 }
@@ -291,7 +285,7 @@ export async function systemPromptInspector(
     sessionId?: unknown;
   },
 ) {
-  const mode = parseAgentMode(query.mode) === "coding" ? "coding" : "normal";
+  const mode = parseAgentMode(query.mode);
   return buildContextInspector({
     visitorId,
     mode,
@@ -301,35 +295,28 @@ export async function systemPromptInspector(
   });
 }
 
-export async function sessionsList(
-  visitorId: string,
-  modeRaw: unknown,
-  documentIdRaw: unknown,
-) {
+export async function sessionsList(visitorId: string, modeRaw: unknown) {
   const mode = parseAgentMode(modeRaw);
-  const documentId = mode === "coding" ? parseDocumentId(documentIdRaw) : undefined;
-  return listAgentSessionsForApi(visitorId, mode, documentId ?? null);
+  return listAgentSessionsForApi(visitorId, mode);
 }
 
 export async function sessionsCreate(
   visitorId: string,
-  body: { mode?: unknown; documentId?: unknown; domainId?: unknown },
+  body: { mode?: unknown; domainId?: unknown },
 ) {
   const mode = parseAgentMode(body.mode);
-  const documentId = mode === "coding" ? parseDocumentId(body.documentId) : undefined;
   const domainId =
     typeof body.domainId === "string" && body.domainId.trim()
       ? body.domainId.trim()
       : null;
-  return createAgentSessionForApi(visitorId, mode, documentId ?? null, domainId);
+  return createAgentSessionForApi(visitorId, mode, domainId);
 }
 
 export async function sessionCompact(
   visitorId: string,
-  body: { mode?: unknown; documentId?: unknown; sessionId?: unknown },
+  body: { mode?: unknown; sessionId?: unknown },
 ) {
   const mode = parseAgentMode(body.mode);
-  const documentId = mode === "coding" ? parseDocumentId(body.documentId) : undefined;
   const sessionId =
     typeof body.sessionId === "string" && body.sessionId.trim()
       ? body.sessionId.trim()
@@ -338,7 +325,6 @@ export async function sessionCompact(
     const result = await compactAgentSession({
       visitorId,
       kind: mode,
-      documentId: documentId ?? null,
       sessionId,
       force: true,
     });
@@ -405,48 +391,17 @@ export async function sessionPin(
 
 export async function sessionOpen(
   visitorId: string,
-  body: { sessionId?: unknown; mode?: unknown; documentId?: unknown },
+  body: { sessionId?: unknown; mode?: unknown },
 ) {
   const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
   if (!sessionId) agentBadRequest("sessionId is required");
   try {
     const mode = parseAgentMode(body.mode);
-    const documentId = mode === "coding" ? parseDocumentId(body.documentId) : undefined;
-    return await openAgentSessionForApi(visitorId, sessionId, mode, documentId ?? null);
+    return await openAgentSessionForApi(visitorId, sessionId, mode);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (
-      msg === "invalid_session_id" ||
-      msg === "session_not_found" ||
-      msg === "session_document_mismatch"
-    ) {
+    if (msg === "invalid_session_id" || msg === "session_not_found") {
       agentNotFound(msg);
-    }
-    throw err;
-  }
-}
-
-export async function sessionBindDocument(
-  visitorId: string,
-  body: { sessionId?: unknown; documentId?: unknown },
-) {
-  const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
-  const documentId =
-    typeof body.documentId === "string" ? body.documentId.trim() : "";
-  if (!sessionId || !documentId) {
-    agentBadRequest("sessionId and documentId are required");
-  }
-  try {
-    return await bindCodingSessionDocumentForApi(visitorId, sessionId, documentId);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (
-      msg === "invalid_session_id" ||
-      msg === "session_not_found" ||
-      msg === "document_id_required" ||
-      msg === "bind_only_coding"
-    ) {
-      agentBadRequest(msg);
     }
     throw err;
   }
@@ -622,18 +577,6 @@ export async function startChat(
     throw new AgentError("AGENT_UNAVAILABLE", status.reason ?? "unavailable", 503);
   }
 
-  const workingMarkdown =
-    mode === "coding" && typeof body.workingMarkdown === "string"
-      ? body.workingMarkdown
-      : undefined;
-  const baseMarkdown =
-    mode === "coding" && typeof body.baseMarkdown === "string"
-      ? body.baseMarkdown
-      : undefined;
-  const documentId =
-    mode === "coding" && typeof body.documentId === "string"
-      ? body.documentId.trim() || null
-      : undefined;
   const pipelineCurrentYaml =
     mode === "plugin-pipeline" && typeof body.pipelineCurrentYaml === "string"
       ? body.pipelineCurrentYaml
@@ -669,9 +612,6 @@ export async function startChat(
       mode,
       skillNames,
       assetIds: chatAssetIds,
-      documentId,
-      workingMarkdown,
-      baseMarkdown,
       references,
       pipelineCurrentYaml,
     });

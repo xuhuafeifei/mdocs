@@ -1,5 +1,5 @@
 /**
- * Ask / 帮写共用：ask_user_choice 选择卡 UI。
+ * 智能助手：ask_user_choice 选择卡 UI。
  */
 import { useEffect, useRef, useState } from "react";
 import {

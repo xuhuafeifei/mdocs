@@ -26,7 +26,7 @@ function formatPercent(value: number): string {
 }
 
 export type SystemPromptDialogQuery = {
-  mode?: "normal" | "coding";
+  mode?: "normal" | "plugin-pipeline";
   sessionId?: string | null;
   domainId?: string | null;
   documentId?: string | null;

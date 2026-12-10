@@ -95,12 +95,12 @@ export function estimateUsageForMessages(
  */
 export async function getAgentContextUsageForApi(
   visitorId: string,
-  opts?: { kind?: AgentSessionKind; documentId?: string | null },
+  opts?: { kind?: AgentSessionKind },
 ): Promise<AgentContextUsage> {
   const kind = opts?.kind ?? "normal";
   const { messages } = await new AgentSessionManager(visitorId, {
     kind,
-  }).loadLastOpenedMessages(kind === "coding" ? opts?.documentId : undefined);
+  }).loadLastOpenedMessages();
   return estimateUsageForMessages(visitorId, messages);
 }
 

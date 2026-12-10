@@ -82,7 +82,7 @@ function messageLabel(m: AgentSessionMessage, index: number): string {
 function listToolItems(visitorId: string, window: number): ContextInspectorItem[] {
   const skills = getSkillLoader();
   const cfg = getVisitorAgentConfig(visitorId);
-  // 诊断只统计 Ask 工具集；coding 需要 coding ctx，缺依赖会抛错
+  // 诊断只统计 Ask 工具集
   const tools = createToolsForMode("normal", {
     visitorId,
     onEvent: () => {},
@@ -136,8 +136,10 @@ export async function buildContextInspector(opts: {
   prompt: string;
   notes: string[];
 }> {
-  const mode = opts.mode === "coding" ? "coding" : "normal";
-  const kind: AgentSessionKind = mode === "coding" ? "coding" : "normal";
+  const mode =
+    opts.mode === "plugin-pipeline" ? "plugin-pipeline" : "normal";
+  const kind: AgentSessionKind =
+    mode === "plugin-pipeline" ? "plugin-pipeline" : "normal";
   const window =
     getVisitorAgentConfig(opts.visitorId)?.contextWindow ?? DEFAULT_AGENT_CONTEXT_WINDOW;
 
@@ -181,9 +183,7 @@ export async function buildContextInspector(opts: {
     if (sessionId) {
       messages = await mgr.loadMessages(sessionId);
     } else {
-      const opened = await mgr.loadLastOpenedMessages(
-        kind === "coding" ? opts.documentId : undefined,
-      );
+      const opened = await mgr.loadLastOpenedMessages();
       sessionId = opened.sessionId;
       messages = opened.messages;
     }

@@ -35,11 +35,6 @@ export interface FileTypePolicy {
   draftKind: 'lexical' | 'html' | 'sheet' | 'none';
   /** merge 管道：整文档二选一（sheet）；行级 raw；Lexical↔MD bridge；不可 merge */
   mergePipeline: 'lexical-md-bridge' | 'raw-text' | 'whole-document' | 'none';
-  /**
-   * 顶栏是否提供 AI 帮写入口。
-   * html：工作台与写回均为 HTML 原文（不做 MD↔HTML）。
-   */
-  aiWrite: boolean;
   /** 顶栏是否提供评论入口（按 documentId，与正文格式无关） */
   comments: boolean;
 }
@@ -59,7 +54,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'md-lexical',
     draftKind: 'lexical',
     mergePipeline: 'lexical-md-bridge',
-    aiWrite: true,
     comments: true,
   },
   html: {
@@ -74,7 +68,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'raw',
     draftKind: 'html',
     mergePipeline: 'raw-text',
-    aiWrite: true,
     comments: true,
   },
   sheet: {
@@ -89,7 +82,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'raw',
     draftKind: 'sheet',
     mergePipeline: 'whole-document',
-    aiWrite: false,
     comments: true,
   },
   job: {
@@ -104,7 +96,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'raw',
     draftKind: 'none',
     mergePipeline: 'none',
-    aiWrite: false,
     comments: false,
   },
   dir: {
@@ -119,7 +110,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'none',
     draftKind: 'none',
     mergePipeline: 'none',
-    aiWrite: false,
     comments: false,
   },
   folder_desc: {
@@ -134,7 +124,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'md-lexical',
     draftKind: 'none',
     mergePipeline: 'none',
-    aiWrite: false,
     comments: false,
   },
   graph_file: {
@@ -149,7 +138,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'none',
     draftKind: 'none',
     mergePipeline: 'none',
-    aiWrite: false,
     comments: false,
   },
   graph_dir: {
@@ -164,7 +152,6 @@ const POLICY_TABLE: Record<FileType, FileTypePolicy> = {
     writeNormalize: 'none',
     draftKind: 'none',
     mergePipeline: 'none',
-    aiWrite: false,
     comments: false,
   },
 };

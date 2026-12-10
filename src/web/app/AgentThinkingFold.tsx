@@ -65,7 +65,7 @@ function clipLabel(text: string, max = 36): string {
   return `${t.slice(0, Math.max(0, max - 1))}…`;
 }
 
-/** 智能助手与帮写共用：已完成的深度思考 */
+/** 智能助手：已完成的深度思考折叠 */
 export function AgentThinkingFold(props: {
   block: ThinkingTiming;
   live: boolean;

@@ -36,7 +36,7 @@ function printUsage(): void {
       "  mdocs update [--source taobao|npm] [--registry URL]",
       "  mdocs visitor list [--active|--disabled|--all]",
       "  mdocs visitor migrate --from OLD --to NEW [--dry-run] [--confirm]",
-      "  mdocs agent session repair [--visitor ID|name] [--kind normal|coding|all] [--dry-run|--confirm]",
+      "  mdocs agent session repair [--visitor ID|name] [--kind normal|plugin-pipeline|all] [--dry-run|--confirm]",
       "  mdocs asset upload <file...> [--base-url URL] [--json]",
       "",
       "Notes:",
@@ -259,8 +259,12 @@ async function runAgentSessionRepair(flags: Flags): Promise<void> {
     process.exit(2);
   }
   const kindRaw = typeof flags.kind === "string" ? flags.kind : "all";
-  if (kindRaw !== "all" && kindRaw !== "normal" && kindRaw !== "coding") {
-    process.stderr.write("--kind must be normal|coding|all\n");
+  if (
+    kindRaw !== "all" &&
+    kindRaw !== "normal" &&
+    kindRaw !== "plugin-pipeline"
+  ) {
+    process.stderr.write("--kind must be normal|plugin-pipeline|all\n");
     process.exit(2);
   }
   let visitorId: string | undefined;

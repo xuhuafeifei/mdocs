@@ -68,7 +68,7 @@ type SessionMetaEntry = {
   id: string;
   title?: string;
   updatedAt?: string;
-  /** coding：所属文档；缺省/null 视为空白帮写桶 */
+  /** 旧 coding 元数据兼容；新写入不再设置 */
   documentId?: string | null;
   /** 创建时的工作空间；缺省/空在读取时迁为 default */
   domainId?: string | null;
@@ -78,16 +78,13 @@ type SessionMetaEntry = {
 
 type SessionMeta = {
   lastOpenedSessionId: string;
-  /** coding：按文档维度的 lastOpened；key 见 docScopeKey */
+  /** 旧 coding 元数据兼容；可读不写 */
   lastOpenedByDocument?: Record<string, string>;
   sessions: SessionMetaEntry[];
 };
 
 const SESSION_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** 空白帮写（无 documentId）的 lastOpened 键 */
-export const CODING_BLANK_DOC_KEY = "__blank__";
 
 function safeString(v: unknown): string | null {
   if (typeof v !== "string") return null;
@@ -152,16 +149,6 @@ export function skillRefsOfMessage(m: {
   return m.skillIds ?? [];
 }
 
-/** null/空 → 空白桶；有 id → 该文档 */
-export function docScopeKey(documentId: string | null | undefined): string {
-  const id = typeof documentId === "string" ? documentId.trim() : "";
-  return id || CODING_BLANK_DOC_KEY;
-}
-
-function entryDocKey(entry: SessionMetaEntry): string {
-  return docScopeKey(entry.documentId);
-}
-
 export class AgentSessionManager {
   private readonly sessionDir: string;
   private readonly metaPath: string;
@@ -175,17 +162,9 @@ export class AgentSessionManager {
   ) {
     const { dataDir } = getConfig();
     this.kind =
-      opts?.kind === "coding"
-        ? "coding"
-        : opts?.kind === "plugin-pipeline"
-          ? "plugin-pipeline"
-          : "normal";
+      opts?.kind === "plugin-pipeline" ? "plugin-pipeline" : "normal";
     const kindDir =
-      this.kind === "coding"
-        ? "coding-session"
-        : this.kind === "plugin-pipeline"
-          ? "plugin-pipeline-session"
-          : "session";
+      this.kind === "plugin-pipeline" ? "plugin-pipeline-session" : "session";
     this.sessionDir = path.join(dataDir, "tenant", visitorId, "agent", kindDir);
     this.metaPath = path.join(this.sessionDir, "session.json");
   }
@@ -443,19 +422,6 @@ export class AgentSessionManager {
     };
   }
 
-  private setLastOpenedForDoc(
-    meta: SessionMeta,
-    documentId: string | null | undefined,
-    sessionId: string,
-  ): void {
-    if (this.kind !== "coding") return;
-    const key = docScopeKey(documentId);
-    meta.lastOpenedByDocument = {
-      ...(meta.lastOpenedByDocument ?? {}),
-      [key]: sessionId,
-    };
-  }
-
   private sortSummaries(sessions: SessionMetaEntry[]): AgentSessionSummary[] {
     const mapped = sessions.map((s) => ({
       id: s.id,
@@ -476,15 +442,6 @@ export class AgentSessionManager {
       return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
     });
     return mapped.map(({ pinnedAt: _p, ...rest }) => rest);
-  }
-
-  private filterByDocument(
-    sessions: SessionMetaEntry[],
-    documentId: string | null | undefined,
-  ): SessionMetaEntry[] {
-    if (this.kind !== "coding") return sessions;
-    const key = docScopeKey(documentId);
-    return sessions.filter((s) => entryDocKey(s) === key);
   }
 
   private async loadTranscript(sessionId: string): Promise<AgentSessionMessage[]> {
@@ -558,61 +515,25 @@ export class AgentSessionManager {
   }
 
   /** 已在 runSerialized 内：确保 lastOpened。 */
-  private async ensureLastOpenedUnlocked(documentId?: string | null): Promise<string> {
-    if (this.kind !== "coding") {
-      const meta = await this.mutateMetaUnlocked((m) => {
-        if (!m.lastOpenedSessionId || !isSessionId(m.lastOpenedSessionId)) {
-          const sessionId = m.sessions[0]?.id ?? randomUUID();
-          m.lastOpenedSessionId = sessionId;
-          this.ensureSessionEntry(m, sessionId, { touchUpdatedAt: false });
-          return;
-        }
-        this.ensureSessionEntry(m, m.lastOpenedSessionId, { touchUpdatedAt: false });
-      });
-      this.cachedSessionId = meta.lastOpenedSessionId;
-      return meta.lastOpenedSessionId;
-    }
-
-    const key = docScopeKey(documentId);
+  private async ensureLastOpenedUnlocked(): Promise<string> {
     const meta = await this.mutateMetaUnlocked((m) => {
-      const scoped = this.filterByDocument(m.sessions, documentId);
-      const mapped = m.lastOpenedByDocument?.[key];
-      const mappedOk =
-        mapped && isSessionId(mapped) && scoped.some((s) => s.id === mapped);
-
-      if (mappedOk) {
-        m.lastOpenedSessionId = mapped!;
-        this.ensureSessionEntry(m, mapped!, { touchUpdatedAt: false });
-        return;
-      }
-
-      if (scoped[0]) {
-        const sessionId = scoped[0].id;
+      if (!m.lastOpenedSessionId || !isSessionId(m.lastOpenedSessionId)) {
+        const sessionId = m.sessions[0]?.id ?? randomUUID();
         m.lastOpenedSessionId = sessionId;
-        this.setLastOpenedForDoc(m, documentId, sessionId);
+        this.ensureSessionEntry(m, sessionId, { touchUpdatedAt: false });
         return;
       }
-
-      const sessionId = randomUUID();
-      m.lastOpenedSessionId = sessionId;
-      this.ensureSessionEntry(m, sessionId, {
-        touchUpdatedAt: true,
-        documentId: documentId?.trim() ? documentId.trim() : null,
-      });
-      this.setLastOpenedForDoc(m, documentId, sessionId);
+      this.ensureSessionEntry(m, m.lastOpenedSessionId, { touchUpdatedAt: false });
     });
     this.cachedSessionId = meta.lastOpenedSessionId;
     return meta.lastOpenedSessionId;
   }
 
-  /**
-   * 确保有可用 lastOpened。
-   * coding + documentId：按文档维度；normal：全局 lastOpened。
-   */
-  async ensureLastOpened(documentId?: string | null): Promise<string> {
+  /** 确保有可用 lastOpened。 */
+  async ensureLastOpened(): Promise<string> {
     await this.ensureSessionDir();
-    if (this.kind !== "coding" && this.cachedSessionId) return this.cachedSessionId;
-    return this.runSerialized(() => this.ensureLastOpenedUnlocked(documentId));
+    if (this.cachedSessionId) return this.cachedSessionId;
+    return this.runSerialized(() => this.ensureLastOpenedUnlocked());
   }
 
   /** 旧条目无 domainId → 归入 default 工作空间，有改动则写回 */
@@ -628,39 +549,37 @@ export class AgentSessionManager {
     return changed;
   }
 
-  async listSessions(documentId?: string | null): Promise<{
+  async listSessions(): Promise<{
     lastOpenedSessionId: string;
     sessions: AgentSessionSummary[];
   }> {
     await this.ensureSessionDir();
     return this.runSerialized(async () => {
-      const lastOpenedSessionId = await this.ensureLastOpenedUnlocked(documentId);
+      const lastOpenedSessionId = await this.ensureLastOpenedUnlocked();
       let meta = await this.readMeta();
       if (meta && this.backfillDefaultDomain(meta)) {
         await this.writeMeta(meta);
       }
-      const scoped = this.filterByDocument(meta?.sessions ?? [], documentId);
       return {
         lastOpenedSessionId,
-        sessions: this.sortSummaries(scoped),
+        sessions: this.sortSummaries(meta?.sessions ?? []),
       };
     });
   }
 
-  async loadLastOpenedMessages(documentId?: string | null): Promise<{
+  async loadLastOpenedMessages(): Promise<{
     sessionId: string;
     messages: AgentSessionMessage[];
   }> {
     await this.ensureSessionDir();
     return this.runSerialized(async () => {
-      const sessionId = await this.ensureLastOpenedUnlocked(documentId);
+      const sessionId = await this.ensureLastOpenedUnlocked();
       return { sessionId, messages: await this.loadTranscript(sessionId) };
     });
   }
 
-  /** 新建空会话并设为该文档（或空白桶）的 lastOpened */
+  /** 新建空会话并设为 lastOpened */
   async createSession(opts?: {
-    documentId?: string | null;
     domainId?: string | null;
   }): Promise<{
     sessionId: string;
@@ -668,13 +587,6 @@ export class AgentSessionManager {
   }> {
     await this.ensureSessionDir();
     const sessionId = randomUUID();
-    const documentId = opts?.documentId;
-    const doc =
-      this.kind === "coding"
-        ? documentId?.trim()
-          ? documentId.trim()
-          : null
-        : undefined;
     const domainRaw = typeof opts?.domainId === "string" ? opts.domainId.trim() : "";
     const domainId = domainRaw || DEFAULT_DOMAIN_ID;
     return this.runSerialized(async () => {
@@ -683,12 +595,8 @@ export class AgentSessionManager {
         this.ensureSessionEntry(meta, sessionId, {
           title: "新会话",
           touchUpdatedAt: true,
-          documentId: doc,
           domainId,
         });
-        if (this.kind === "coding") {
-          this.setLastOpenedForDoc(meta, documentId, sessionId);
-        }
       });
       this.cachedSessionId = sessionId;
       return { sessionId, messages: [] };
@@ -743,11 +651,8 @@ export class AgentSessionManager {
     });
   }
 
-  /** 切换 lastOpened；coding 时可校验属于同一 documentId */
-  async openSession(
-    sessionId: string,
-    documentId?: string | null,
-  ): Promise<{
+  /** 切换 lastOpened */
+  async openSession(sessionId: string): Promise<{
     sessionId: string;
     messages: AgentSessionMessage[];
   }> {
@@ -760,56 +665,11 @@ export class AgentSessionManager {
         const hasFile = fs.existsSync(this.jsonlPath(sessionId));
         if (!inMeta && !hasFile) throw new Error("session_not_found");
 
-        const entry = meta.sessions.find((s) => s.id === sessionId);
-        if (this.kind === "coding" && documentId !== undefined) {
-          const want = docScopeKey(documentId);
-          const have = entry ? entryDocKey(entry) : CODING_BLANK_DOC_KEY;
-          if (want !== have) throw new Error("session_document_mismatch");
-        }
-
         meta.lastOpenedSessionId = sessionId;
         this.ensureSessionEntry(meta, sessionId, { touchUpdatedAt: true });
-        if (this.kind === "coding") {
-          const bindDoc = entry?.documentId ?? (documentId !== undefined ? documentId : null);
-          this.setLastOpenedForDoc(meta, bindDoc, sessionId);
-        }
       });
       this.cachedSessionId = sessionId;
       return { sessionId, messages: await this.loadTranscript(sessionId) };
-    });
-  }
-
-  /**
-   * 空白帮写写回成文后：把 session 绑到新 documentId，并设为该文 lastOpened。
-   */
-  async bindSessionDocument(
-    sessionId: string,
-    documentId: string,
-  ): Promise<{ sessionId: string; documentId: string }> {
-    if (this.kind !== "coding") throw new Error("bind_only_coding");
-    if (!isSessionId(sessionId)) throw new Error("invalid_session_id");
-    const doc = documentId.trim();
-    if (!doc) throw new Error("document_id_required");
-
-    await this.ensureSessionDir();
-    return this.runSerialized(async () => {
-      await this.mutateMetaUnlocked((meta) => {
-        const inMeta = meta.sessions.some((s) => s.id === sessionId);
-        const hasFile = fs.existsSync(this.jsonlPath(sessionId));
-        if (!inMeta && !hasFile) throw new Error("session_not_found");
-
-        this.ensureSessionEntry(meta, sessionId, {
-          documentId: doc,
-          touchUpdatedAt: true,
-        });
-        meta.lastOpenedSessionId = sessionId;
-        this.setLastOpenedForDoc(meta, doc, sessionId);
-        if (meta.lastOpenedByDocument?.[CODING_BLANK_DOC_KEY] === sessionId) {
-          delete meta.lastOpenedByDocument[CODING_BLANK_DOC_KEY];
-        }
-      });
-      this.cachedSessionId = sessionId;
-      return { sessionId, documentId: doc };
     });
   }
 
@@ -827,9 +687,6 @@ export class AgentSessionManager {
         title: needTitle ? patch!.titleIfEmpty : undefined,
         touchUpdatedAt: true,
       });
-      if (this.kind === "coding") {
-        this.setLastOpenedForDoc(meta, existing?.documentId ?? null, sessionId);
-      }
     });
     this.cachedSessionId = sessionId;
   }
@@ -1065,40 +922,34 @@ export class AgentSessionManager {
   }
 }
 
-export type AgentSessionKind = "normal" | "coding" | "plugin-pipeline";
+export type AgentSessionKind = "normal" | "plugin-pipeline";
 
 export async function getAgentSessionForApi(
   visitorId: string,
   kind: AgentSessionKind = "normal",
-  documentId?: string | null,
 ): Promise<{
   sessionId: string;
   messages: AgentSessionChatMessage[];
 }> {
   const { sessionId, messages } = await new AgentSessionManager(visitorId, {
     kind,
-  }).loadLastOpenedMessages(kind === "coding" ? documentId : undefined);
+  }).loadLastOpenedMessages();
   return { sessionId, messages: chatVisibleMessages(messages) };
 }
 
 export async function listAgentSessionsForApi(
   visitorId: string,
   kind: AgentSessionKind = "normal",
-  documentId?: string | null,
 ) {
-  return new AgentSessionManager(visitorId, { kind }).listSessions(
-    kind === "coding" ? documentId : undefined,
-  );
+  return new AgentSessionManager(visitorId, { kind }).listSessions();
 }
 
 export async function createAgentSessionForApi(
   visitorId: string,
   kind: AgentSessionKind = "normal",
-  documentId?: string | null,
   domainId?: string | null,
 ) {
   return new AgentSessionManager(visitorId, { kind }).createSession({
-    documentId: kind === "coding" ? documentId : undefined,
     domainId: domainId ?? null,
   });
 }
@@ -1125,24 +976,12 @@ export async function openAgentSessionForApi(
   visitorId: string,
   sessionId: string,
   kind: AgentSessionKind = "normal",
-  documentId?: string | null,
 ) {
   const { sessionId: id, messages } = await new AgentSessionManager(
     visitorId,
     { kind },
-  ).openSession(sessionId, kind === "coding" ? documentId : undefined);
+  ).openSession(sessionId);
   return { sessionId: id, messages: chatVisibleMessages(messages) };
-}
-
-export async function bindCodingSessionDocumentForApi(
-  visitorId: string,
-  sessionId: string,
-  documentId: string,
-) {
-  return new AgentSessionManager(visitorId, { kind: "coding" }).bindSessionDocument(
-    sessionId,
-    documentId,
-  );
 }
 
 export type AgentSessionRepairRow = {
@@ -1155,20 +994,18 @@ export type AgentSessionRepairRow = {
   dryRun: boolean;
 };
 
-/** 修复单个访客的 normal / coding session meta（按 kind）。 */
+/** 修复单个访客的 normal / plugin-pipeline session meta（按 kind）。 */
 export async function repairAgentSessionsForVisitor(params: {
   visitorId: string;
   kind?: AgentSessionKind | "all";
   dryRun: boolean;
 }): Promise<AgentSessionRepairRow[]> {
   const kinds: AgentSessionKind[] =
-    params.kind === "coding"
-      ? ["coding"]
-      : params.kind === "plugin-pipeline"
-        ? ["plugin-pipeline"]
-        : params.kind === "normal"
-          ? ["normal"]
-          : ["normal", "coding", "plugin-pipeline"];
+    params.kind === "plugin-pipeline"
+      ? ["plugin-pipeline"]
+      : params.kind === "normal"
+        ? ["normal"]
+        : ["normal", "plugin-pipeline"];
   const rows: AgentSessionRepairRow[] = [];
   for (const kind of kinds) {
     const mgr = new AgentSessionManager(params.visitorId, { kind });

@@ -145,7 +145,6 @@ function summaryMessage(summary: string): AgentSessionMessage {
 export async function compactAgentSession(params: {
   visitorId: string;
   kind?: AgentSessionKind;
-  documentId?: string | null;
   sessionId?: string;
   /** 主动压缩时忽略 85% 阈值 */
   force?: boolean;
@@ -158,9 +157,7 @@ export async function compactAgentSession(params: {
         sessionId: params.sessionId,
         messages: await mgr.loadMessages(params.sessionId),
       }
-    : await mgr.loadLastOpenedMessages(
-        kind === "coding" ? params.documentId : undefined,
-      );
+    : await mgr.loadLastOpenedMessages();
   const { sessionId, messages } = loaded;
   const usageBefore = estimateUsageForMessages(params.visitorId, messages);
 
@@ -239,7 +236,6 @@ export async function compactAgentSession(params: {
 export async function maybeCompactBeforeChat(params: {
   visitorId: string;
   kind?: AgentSessionKind;
-  documentId?: string | null;
   onEvent: (event: AgentStreamEvent) => void;
 }): Promise<void> {
   try {
@@ -248,7 +244,6 @@ export async function maybeCompactBeforeChat(params: {
     await compactAgentSession({
       visitorId: params.visitorId,
       kind: params.kind,
-      documentId: params.documentId,
       force: false,
       onEvent: params.onEvent,
     });
@@ -261,11 +256,10 @@ export async function maybeCompactBeforeChat(params: {
 async function estimateUsageQuick(params: {
   visitorId: string;
   kind?: AgentSessionKind;
-  documentId?: string | null;
 }): Promise<AgentContextUsage> {
   const kind = params.kind ?? "normal";
   const { messages } = await new AgentSessionManager(params.visitorId, {
     kind,
-  }).loadLastOpenedMessages(kind === "coding" ? params.documentId : undefined);
+  }).loadLastOpenedMessages();
   return estimateUsageForMessages(params.visitorId, messages);
 }

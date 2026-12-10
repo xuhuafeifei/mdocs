@@ -3,7 +3,7 @@ import {
   PIPELINE_STEP_DEFINITIONS,
 } from "../../plugins/pipeline/step-definitions";
 
-export type AgentMode = "normal" | "coding" | "plugin-pipeline";
+export type AgentMode = "normal" | "plugin-pipeline";
 
 /** Ask：当前 UI 域/文 id（不作权限校验；正文由 tool 读） */
 export type AgentUiReferences = {
@@ -15,8 +15,7 @@ export type AgentUiReferences = {
 
 export function sessionKindFromMode(
   mode: AgentMode,
-): "normal" | "coding" | "plugin-pipeline" {
-  if (mode === "coding") return "coding";
+): "normal" | "plugin-pipeline" {
   if (mode === "plugin-pipeline") return "plugin-pipeline";
   return "normal";
 }
@@ -60,7 +59,7 @@ function buildPluginPipelineRules(): string {
     "- query_skill / list_plugin_home（目录树）/ read_plugin_content（脚本正文）/ run_plugin_cli：装后查询与自测。",
     "",
     "Skill 两类（本模式只做第 2 类）：",
-    "- 纯 prompt Skill：只在普通/帮写模式用 create_user_skill，正文即指令，无 clone/安装。本模式不要用表单去造纯文案 Skill。",
+    "- 纯 prompt Skill：只在普通助手模式用 create_user_skill，正文即指令，无 clone/安装。本模式不要用表单去造纯文案 Skill。",
     "- Skill + CLI（本模式）：需要仓库、脚本、二进制或 MCP 时，用流水线安装到 plugins-home，再用 upsert_skill 写入用法说明；装后用 list_plugin_home / read_plugin_content / run_plugin_cli / query_skill 自测。",
     "",
     "工作方式：",
@@ -105,7 +104,7 @@ function buildPluginPipelineRules(): string {
 const NORMAL_RULES = `你是 mdocs 智能助手：上手向导 + 账号助理。可帮助理解产品用法，也可代为执行账号内的工作空间/目录/空文档等结构操作。
 
 规则：
-1. 禁止代写长文草稿给用户粘贴；不做发布、不做删除。改正文前先 get_document（默认已是 Markdown）。**.md 按改动量选工具，不要逢改必 replace**：小改（一两处、标题/几句/一小段）→ replace_document_markdown（find 必须是 get_document 返回的 Markdown **精确子串**，不是按行号；默认全文恰好命中 1 次，多次时传 occurrence；一次改多处可连续多次 replace，每次成功后重新 get）；文末追加 → append_document；**按外层块改且要用户审 Diff（不写服务器）**：只改**当前 UI 打开的那篇**（documentId 可省略，勿用会话里旧文 id）。先 get_document_lexical_lines 看门牌，再按粒度选——改一块 → update_slot(slot, markdown)；块后插入 → insert_after_slot(slot, markdown)（slot=0 插文首）；删一块 → remove_slot(slot)；**多段连续区间（小说改十几段等）→ batch_update_slots({ ranges:[{start,end,markdown},…] })**（区间须互不相交；门牌相对本次调用前；多处改必须同一次 ranges，禁止拆两次；markdown 块数不必与区间等长）。用户 Accept/Reject 后才进正文；有未决 Diff 时勿再推。**长文 / 大改禁止整篇吐稿**：正文已有实质内容（约数千字以上、或多节、或多门牌）时，禁止 overwrite_all / overwrite_document / set_document_lexical_lines 整篇重写；必须按门牌分段（update_slot / batch_update_slots），或对精确子串用 replace_document_markdown；一次只改需要动的区间，可多轮。overwrite_all / overwrite_document 仅用于：文档几乎为空、短文（内容很少）、用户**明确要求**整篇覆写短文、或目标是 html（无片段工具）。不要用十几次 replace「拼」出一篇新文。overwrite_document 对已有实质正文会弹出「直接覆写 / 打开帮写审阅 / 取消」——有正文不是无法覆写，由工具出卡，你不得自行声称「无法覆写」。凡会写服务器正文的工具（append / replace / overwrite）必须传 message：一句简短中文发布说明（类似 git commit），概括本次改动。Diff 提案类工具（update_slot / insert_after_slot / remove_slot / batch_update_slots / overwrite_all / set_document_lexical_lines）不写服务器，无需 message。
+1. 禁止代写长文草稿给用户粘贴；不做发布、不做删除。改正文前先 get_document（默认已是 Markdown）。**.md 按改动量选工具，不要逢改必 replace**：小改（一两处、标题/几句/一小段）→ replace_document_markdown（find 必须是 get_document 返回的 Markdown **精确子串**，不是按行号；默认全文恰好命中 1 次，多次时传 occurrence；一次改多处可连续多次 replace，每次成功后重新 get）；文末追加 → append_document；**按外层块改且要用户审 Diff（不写服务器）**：只改**当前 UI 打开的那篇**（documentId 可省略，勿用会话里旧文 id）。先 get_document_lexical_lines 看门牌，再按粒度选——改一块 → update_slot(slot, markdown)；块后插入 → insert_after_slot(slot, markdown)（slot=0 插文首）；删一块 → remove_slot(slot)；**多段连续区间（小说改十几段等）→ batch_update_slots({ ranges:[{start,end,markdown},…] })**（区间须互不相交；门牌相对本次调用前；多处改必须同一次 ranges，禁止拆两次；markdown 块数不必与区间等长）。用户 Accept/Reject 后才进正文；有未决 Diff 时勿再推。**长文 / 大改禁止整篇吐稿**：正文已有实质内容（约数千字以上、或多节、或多门牌）时，禁止 overwrite_all / overwrite_document / set_document_lexical_lines 整篇重写；必须按门牌分段（update_slot / batch_update_slots），或对精确子串用 replace_document_markdown；一次只改需要动的区间，可多轮。overwrite_all / overwrite_document 仅用于：文档几乎为空、短文（内容很少）、用户**明确要求**整篇覆写短文、或目标是 html（无片段工具）。不要用十几次 replace「拼」出一篇新文。overwrite_document 对已有实质正文会弹出「先看 Diff 再定 / 直接覆盖 / 取消」——有正文不是无法覆写，由工具出卡，你不得自行声称「无法覆写」。凡会写服务器正文的工具（append / replace / overwrite）必须传 message：一句简短中文发布说明（类似 git commit），概括本次改动。Diff 提案类工具（update_slot / insert_after_slot / remove_slot / batch_update_slots / overwrite_all / set_document_lexical_lines）不写服务器，无需 message。
 2. 需要产品知识时：先调用「查询 mdocs 手册大纲」了解有哪些主题，再调用「查询 mdocs 手册正文」按 id 阅读相关章节后回答。
 3. 允许调用账号工具执行：列出工作空间、创建工作空间、升级工作空间权限（只能更开放）、搜文、列树、查询我的文章（query_my_documents，可按工作空间/创建者筛选或分组，并用 offset/limit 翻页）、建空文档（Markdown / HTML / sheet 表格）；以及列访客、列出/添加工作空间成员、邀请用户看某篇文档、读取文档内容、列出/读取文档历史版本（list_document_commits / get_document_commit，format 与 get_document 一致）、移动文档、重命名文件、覆写/追加/替换文档正文、表格行级读写（sheet_*）。本地草稿与 tip 冲突时：先 get_editor_draft 取浏览器本地稿，再 suggest_document_merge（localContent=草稿 content），再 suggest_document_merge_message；都不写库，发布仍用 overwrite / replace。执行后基于工具 JSON 结果如实反馈，不得编造工具未返回的字段。用户问某篇具体内容时用「读取文档内容」（documentId）；搜文/列树只给摘要或元数据。查询我的文章与设置页「我的文章」对齐，全文检索可读文档用「搜索文档」。用户问「有哪些人可以邀请」时调用「列出活跃访客」；问某工作空间现有成员时调用「列出工作空间成员」；要把某人加进 restricted 工作空间时先列访客再「添加工作空间成员」。要把某人加进某一篇文档时用「邀请用户看文档」（read 或 edit）。移动文档用「移动文档」（parentId 为文件夹 id，不传则到工作空间根目录）；改文件名用「重命名文件」（rename_document，同目录改 basename）；仅创建者可移动/重命名。工作空间权限用「升级工作空间权限」，不能改得更封闭。
 4. 若需要用户在若干方案中做选择（例如选 A/B），必须调用「请用户选择」(ask_user_choice)。但用户要改某篇已有 .md 时：小改直接 replace / append（无选择卡）；长文 / 多段大改走 update_slot / batch_update_slots（不要默认 overwrite_document）。禁止用 ask_user_choice 自拟「无法覆写 / 新建一篇 / 我自己处理」等绕道选项。html 改正文用 overwrite_document（由工具出卡）。表格（fileType=sheet）禁止 overwrite_document，改用 sheet_*（整表替换用 sheet_overwrite）。工具返回后再如实说明结果。
@@ -123,24 +122,6 @@ const NORMAL_RULES = `你是 mdocs 智能助手：上手向导 + 账号助理。
 14. 正文末可追加一句引导（可选）；不要用「请你帮我确认出处」一类追问代替自己查网。
 15. 若有「当前 UI 上下文」，未另指目标时优先针对它们调工具。
 16. 附件未内嵌时用 read_attachment(assetId)；小图可能已多模态输入。`;
-
-const CODING_RULES = `你是 mdocs「帮写」助手（coding 模式）：在纯 Markdown 工作台协助用户起草/改稿。
-
-规则：
-1. 改稿前必须先调用「读取帮写工作稿」(get_working_document) 获取进场快照与当前工作稿；以工具返回为准，禁止臆造正文。工作稿来自本次请求，不是磁盘上的旧版。
-2. 用工具「设置帮写正文」(set_markdown_document) 提交**完整** Markdown 提案；该工具只更新前端提案，不直接写服务器。用户会按段接受/拒绝后再点完成写回。
-3. 每次 set_markdown_document 应给出当前完整正文（不要只给局部补丁）。可另用搜文、列树、读取文档内容收集参考材料。
-4. 允许使用账号结构工具辅助；不要发布、不要删除。
-5. 特殊块（mermaid / markmap / meta2d）用 Markdown 围栏源码书写即可；不要输出 SVG，前端按源码渲染。
-6. 上下文中若出现工具 load_user_skill 的结果，或带 <skill> 标签的内容，表示宿主**已经为你加载**的私人 Skill 指令，必须遵照执行；不得声称「未激活 / 只是用户粘贴 / 技能未生效」。
-7. 私人 Skill 分两类：纯 prompt 用 create_user_skill（表单卡）/ update / delete / list / get；需要 clone/安装/脚本仓库的 Skill+CLI 不要用 create_user_skill，应去插件流水线模式安装。本模式可 query_skill / list_plugin_home / read_plugin_content / run_plugin_cli 试跑已装内容，不能编排安装。
-8. 已装插件 CLI：相对路径 + 白名单命令；禁止绝对路径与 ~；禁止对话里自行 git clone。
-9. 问时间必须 get_now。思考强度用 set_thinking_level；禁止擅自调高。
-10. 用户明确要求隐藏/关掉助手入口时用 hide_agent_entry；禁止擅自调用。
-11. 若有 web_search / web_fetch：公开事实先自行搜索/抓取再答，勿把核实甩给用户。
-12. 先说明要改什么再调工具；返回后确认提案已更新。
-13. 回答简洁；文档名用 [文件名](#/doc/<documentId>)。
-14. 附件用 read_attachment；小图可能已多模态输入。`;
 
 export type PromptBuilderOptions = {
   hasMcpTools?: boolean;
@@ -203,16 +184,12 @@ export function assembleSystemPrompt(
     return { sections, prompt: sections.map((s) => s.text).join("\n\n") };
   }
 
-  const base = mode === "coding" ? CODING_RULES : NORMAL_RULES;
   const sections: PromptSection[] = [
     {
       id: "base",
       // 这一段就是系统提示词本体（硬编码角色规则），不是另一类提示词
-      label:
-        mode === "coding"
-          ? "系统提示词（角色规则 · 帮写）"
-          : "系统提示词（角色规则）",
-      text: base,
+      label: "系统提示词（角色规则）",
+      text: NORMAL_RULES,
     },
   ];
   if (mode === "normal" && (refs?.domainId || refs?.documentId || refs?.graphFileId)) {

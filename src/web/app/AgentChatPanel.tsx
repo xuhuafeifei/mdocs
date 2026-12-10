@@ -78,8 +78,7 @@ import { DEFAULT_DOMAIN_ID } from "../../shared/domainUi";
 /** 关闭面板会卸载浮动助手；输入草稿落 localStorage，重开可恢复。 */
 const COMPOSER_DRAFT_KEY = "mdocs.agentComposerDraft";
 
-function composerDraftKey(mode: AgentSessionMode, documentId?: string | null): string {
-  if (mode === "coding") return `${COMPOSER_DRAFT_KEY}:coding:${documentId ?? ""}`;
+function composerDraftKey(mode: AgentSessionMode): string {
   if (mode === "plugin-pipeline") return `${COMPOSER_DRAFT_KEY}:pipeline`;
   return `${COMPOSER_DRAFT_KEY}:normal`;
 }
@@ -420,9 +419,6 @@ type ChatMessage = {
 };
 
 const ASK_SUGGESTIONS = ["如何发布文档？", "草稿是什么？", "如何创建工作空间？"];
-
-/** 帮写空态引导：偏改稿/写作，和 Ask 上手答疑区分开 */
-const CODING_SUGGESTIONS = ["润色当前文稿", "补写开头引言", "把这段改得更简洁"];
 
 const CONTEXT_COMPACT_PREFIX = "【系统·上下文压缩】";
 
@@ -1061,7 +1057,7 @@ export const AgentChatPanel = forwardRef<
     onClose: () => void;
     /** 点击上下文占比圆环：打开上下文诊断（系统提示词 + 工具 + 历史） */
     onShowPromptDetail?: (query: {
-      mode: "normal" | "coding";
+      mode: "normal" | "plugin-pipeline";
       sessionId: string | null;
       domainId?: string | null;
       documentId?: string | null;
@@ -1117,9 +1113,9 @@ export const AgentChatPanel = forwardRef<
         }
       | { status: "unavailable"; reason: string }
     >;
-    /** 嵌在帮写左栏或 PC 贴边列：去掉浮层定位 */
+    /** 嵌在贴边列或其它宿主壳内：去掉浮层定位 */
     embedded?: boolean;
-    /** PC 贴边（embedded 于主壳左/右列）；与帮写 embedded 区分 */
+    /** PC 贴边（embedded 于主壳左/右列）；与浮窗区分 */
     docked?: boolean;
     /** 当前贴边侧；浮窗时不传 */
     dockSide?: AgentDockSide | null;
@@ -1141,9 +1137,6 @@ export const AgentChatPanel = forwardRef<
     }) => void;
     /** plugin-pipeline：当前右侧草稿 YAML，多轮改稿时带回 */
     pipelineCurrentYaml?: string | null;
-    workingMarkdown?: string;
-    baseMarkdown?: string;
-    onMarkdownSet?: (markdown: string) => void;
     onLexicalLinesSet?: (payload: {
       documentId: string;
       mode: "patch_lines" | "replace_all";
@@ -1198,9 +1191,6 @@ export const AgentChatPanel = forwardRef<
     onPipelineDraft,
     onPipelineJob,
     pipelineCurrentYaml = null,
-    workingMarkdown,
-    baseMarkdown,
-    onMarkdownSet,
     onLexicalLinesSet,
     onDiffSlotOp,
     onSendingChange,
@@ -1215,19 +1205,14 @@ export const AgentChatPanel = forwardRef<
   const pipelineCurrentYamlRef = useRef(pipelineCurrentYaml);
   pipelineCurrentYamlRef.current = pipelineCurrentYaml;
   const sessionMode: AgentSessionMode =
-    mode === "coding"
-      ? "coding"
-      : mode === "plugin-pipeline"
-        ? "plugin-pipeline"
-        : "normal";
-  const coding = sessionMode === "coding";
+    mode === "plugin-pipeline" ? "plugin-pipeline" : "normal";
   const pipeline = sessionMode === "plugin-pipeline";
   const resolvedDockSide: AgentDockSide | null =
     dockSide ?? (docked ? "left" : null);
   const isDocked = resolvedDockSide != null;
   const showClose = !embedded || isDocked;
   const showDockToggle =
-    Boolean(onSetDockSide || onToggleDock) && !coding && !pipeline;
+    Boolean(onSetDockSide || onToggleDock) && !pipeline;
 
   function setDockSide(side: AgentDockSide | null): void {
     if (onSetDockSide) {
@@ -1254,8 +1239,8 @@ export const AgentChatPanel = forwardRef<
   const [sessions, setSessions] = useState<AgentSessionSummary[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const composerKey = useMemo(
-    () => composerDraftKey(sessionMode, coding ? documentId : null),
-    [sessionMode, coding, documentId],
+    () => composerDraftKey(sessionMode),
+    [sessionMode],
   );
   const [input, setInput] = useState(() => loadComposerDraft(composerKey));
   const skipComposerSaveRef = useRef(false);
@@ -1327,7 +1312,7 @@ export const AgentChatPanel = forwardRef<
   const graphRefTitle = graphLabel?.trim() || "当前图谱";
 
   const pageRefs = useMemo((): ComposerPageRef[] => {
-    if (coding || pipeline) return [];
+    if (pipeline) return [];
     if (graphRefActive) {
       return [
         {
@@ -1353,7 +1338,7 @@ export const AgentChatPanel = forwardRef<
     }
     return [];
   }, [
-    coding,
+    pipeline,
     graphRefActive,
     docRefActive,
     graphRefTitle,
@@ -1569,10 +1554,7 @@ export const AgentChatPanel = forwardRef<
   async function refreshSessions() {
     setSessionsLoading(true);
     try {
-      const list = await fetchAgentSessionsApi(
-        sessionMode,
-        coding ? documentId : undefined,
-      );
+      const list = await fetchAgentSessionsApi(sessionMode);
       setSessions(list.sessions);
       if (!sessionId) setSessionId(list.lastOpenedSessionId);
     } catch {
@@ -1598,7 +1580,6 @@ export const AgentChatPanel = forwardRef<
     try {
       const result = await compactAgentSessionApi(sessionMode, {
         sessionId: sessionId ?? undefined,
-        documentId: coding ? documentId : undefined,
       });
       setContextUsage({
         percent: result.percent,
@@ -1606,11 +1587,7 @@ export const AgentChatPanel = forwardRef<
         limit: result.limit,
       });
       if (result.compacted) {
-        const opened = await openAgentSessionApi(
-          result.sessionId,
-          sessionMode,
-          coding ? documentId : undefined,
-        );
+        const opened = await openAgentSessionApi(result.sessionId, sessionMode);
         setSessionId(opened.sessionId);
         setMessages(toChatMessages(opened.sessionId, opened.messages));
       } else if (result.reason === "nothing_to_compact") {
@@ -1688,11 +1665,7 @@ export const AgentChatPanel = forwardRef<
     };
   }, [open]);
 
-  const sessionScope = coding
-    ? `coding:${documentId ?? ""}`
-    : pipeline
-      ? "plugin-pipeline"
-      : "normal";
+  const sessionScope = pipeline ? "plugin-pipeline" : "normal";
   const sessionScopeRef = useRef(sessionScope);
 
   useEffect(() => {
@@ -1702,10 +1675,7 @@ export const AgentChatPanel = forwardRef<
     let cancelled = false;
     void (async () => {
       try {
-        const s = await fetchAgentSessionApi(
-          sessionMode,
-          coding ? documentId : undefined,
-        );
+        const s = await fetchAgentSessionApi(sessionMode);
         if (cancelled) return;
         setSessionId(s.sessionId);
         setMessages((prev) => {
@@ -2055,8 +2025,6 @@ export const AgentChatPanel = forwardRef<
           };
         }),
       );
-    } else if (event.type === "markdown_set") {
-      onMarkdownSet?.(event.markdown);
     } else if (event.type === "lexical_lines_set") {
       onLexicalLinesSet?.({
         documentId: event.documentId,
@@ -2188,10 +2156,7 @@ export const AgentChatPanel = forwardRef<
       reconnecting = true;
       void (async () => {
         try {
-          const s = await fetchAgentSessionApi(
-            sessionMode,
-            coding ? documentId : undefined,
-          );
+          const s = await fetchAgentSessionApi(sessionMode);
           if (cancelled) return;
           if (
             s.activeRun &&
@@ -2218,15 +2183,12 @@ export const AgentChatPanel = forwardRef<
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("online", onOnline);
     };
-  }, [open, sessionMode, coding, documentId]);
+  }, [open, sessionMode]);
 
   async function ensureSessionIdForUpload(): Promise<string | null> {
     if (sessionId) return sessionId;
     try {
-      const created = await createAgentSessionApi(
-        sessionMode,
-        coding ? documentId ?? null : undefined,
-      );
+      const created = await createAgentSessionApi(sessionMode);
       setSessionId(created.sessionId);
       return created.sessionId;
     } catch (err) {
@@ -2363,25 +2325,19 @@ export const AgentChatPanel = forwardRef<
         skillNames:
           !pipeline && selectedSkillNames.length > 0 ? selectedSkillNames : undefined,
         assetIds: !pipeline && assetIds.length > 0 ? assetIds : undefined,
-        ...(coding
+        ...(pipeline
           ? {
-              documentId: documentId ?? null,
-              workingMarkdown,
-              baseMarkdown,
+              ...(pipelineCurrentYamlRef.current
+                ? { pipelineCurrentYaml: pipelineCurrentYamlRef.current }
+                : {}),
             }
-          : pipeline
-            ? {
-                ...(pipelineCurrentYamlRef.current
-                  ? { pipelineCurrentYaml: pipelineCurrentYamlRef.current }
-                  : {}),
-              }
-            : {
-                references: {
-                  domainId: domainId?.trim() || undefined,
-                  documentId: !graphRefActive && docRefActive ? documentId!.trim() : undefined,
-                  graphFileId: graphRefActive ? graphFileId!.trim() : undefined,
-                },
-              }),
+          : {
+              references: {
+                domainId: domainId?.trim() || undefined,
+                documentId: !graphRefActive && docRefActive ? documentId!.trim() : undefined,
+                graphFileId: graphRefActive ? graphFileId!.trim() : undefined,
+              },
+            }),
         signal: ac.signal,
         onEvent: (event) => {
           if (applyStreamEvent(assistantId, event)) hadError = true;
@@ -2437,11 +2393,7 @@ export const AgentChatPanel = forwardRef<
     setStreamError(null);
     setHistoryOpen(false);
     try {
-      const created = await createAgentSessionApi(
-        sessionMode,
-        coding ? documentId : undefined,
-        domainId ?? null,
-      );
+      const created = await createAgentSessionApi(sessionMode, domainId ?? null);
       setSessionId(created.sessionId);
       setMessages([]);
       setInput("");
@@ -2465,11 +2417,7 @@ export const AgentChatPanel = forwardRef<
     if (runId) void cancelAgentRunApi(runId).catch(() => undefined);
     setStreamError(null);
     try {
-      const opened = await openAgentSessionApi(
-        id,
-        sessionMode,
-        coding ? documentId : undefined,
-      );
+      const opened = await openAgentSessionApi(id, sessionMode);
       setSessionId(opened.sessionId);
       setMessages(toChatMessages(opened.sessionId, opened.messages));
       setInput("");
@@ -2680,9 +2628,7 @@ export const AgentChatPanel = forwardRef<
             : "")
       }
       role={embedded ? undefined : "dialog"}
-      aria-label={
-        coding ? "mdocs 帮写助手" : pipeline ? "插件编排助手" : "mdocs 智能助手"
-      }
+      aria-label={pipeline ? "插件编排助手" : "mdocs 智能助手"}
       aria-modal={embedded ? undefined : fullscreen ? true : undefined}
       style={
         embedded || fullscreen
@@ -2745,13 +2691,7 @@ export const AgentChatPanel = forwardRef<
       <header className="mdocs-agent-panel-header">
         <div className="mdocs-agent-panel-title">
           <img src={deepseekLogoUrl} alt="" className="mdocs-agent-panel-title-logo" />
-          <span>
-            {coding
-              ? "mdocs 帮写助手"
-              : pipeline
-                ? "插件编排助手"
-                : "mdocs 智能助手"}
-          </span>
+          <span>{pipeline ? "插件编排助手" : "mdocs 智能助手"}</span>
         </div>
         <div className="mdocs-agent-panel-actions">
           <button
@@ -2978,13 +2918,9 @@ export const AgentChatPanel = forwardRef<
                   </p>
                 ) : (
                   <>
-                    <p className="mdocs-agent-panel-hello">
-                      {coding ? "你好，我是 mdocs 帮写助手" : "你好，我是 mdocs 智能助手"}
-                    </p>
+                    <p className="mdocs-agent-panel-hello">你好，我是 mdocs 智能助手</p>
                     <p className="mdocs-agent-panel-desc">
-                      {coding
-                        ? "这里专注改稿：你说怎么写，我更新右侧提案；按段接受或拒绝后，再点「完成并写回」。答疑、建目录、搜文档请用右下角「智能助手」。"
-                        : "我能答疑、搜文档、整理结构，也能帮你写全文；整篇大改会先给出一份 Diff，你在编辑器里确认后才会写入。"}
+                      我能答疑、搜文档、整理结构，也能帮你写全文；整篇大改会先给出一份 Diff，你在编辑器里确认后才会写入。
                     </p>
                   </>
                 )}
@@ -2994,7 +2930,7 @@ export const AgentChatPanel = forwardRef<
                   <p className="mdocs-agent-panel-status-warn">{unavailableHint}</p>
                 ) : pipeline ? null : (
                   <div className="mdocs-agent-panel-chips">
-                    {(coding ? CODING_SUGGESTIONS : ASK_SUGGESTIONS).map((q) => (
+                    {ASK_SUGGESTIONS.map((q) => (
                       <button
                         key={q}
                         type="button"
@@ -3120,8 +3056,7 @@ export const AgentChatPanel = forwardRef<
                                       followTail={live}
                                       grow={
                                         live &&
-                                        (block.toolName === "set_markdown_document" ||
-                                          block.toolName === "overwrite_document" ||
+                                        (block.toolName === "overwrite_document" ||
                                           block.toolName === "web_fetch" ||
                                           block.toolName === "get_document" ||
                                           block.toolName === "get_document_lexical_lines")
@@ -3472,11 +3407,9 @@ export const AgentChatPanel = forwardRef<
                 rows={1}
                 placeholder={
                   canUseAgent
-                    ? coding
-                      ? "说说要写什么…"
-                      : pipeline
-                        ? "描述要安装的插件…"
-                        : "告诉 Agent 你想做什么…"
+                    ? pipeline
+                      ? "描述要安装的插件…"
+                      : "告诉 Agent 你想做什么…"
                     : "请先配置 API Key"
                 }
                 value={input}
@@ -3506,7 +3439,7 @@ export const AgentChatPanel = forwardRef<
                     limit={contextUsage.limit}
                     onOpen={() =>
                       props.onShowPromptDetail?.({
-                        mode: coding ? "coding" : "normal",
+                        mode: sessionMode,
                         sessionId,
                         domainId: domainId ?? null,
                         documentId: documentId ?? null,

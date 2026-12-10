@@ -1428,7 +1428,6 @@ export type AgentStreamEvent =
         }>;
       };
     }
-  | { type: "markdown_set"; markdown: string }
   | {
       type: "lexical_lines_set";
       documentId: string;
@@ -1576,7 +1575,7 @@ export interface AgentContextInspectorItem {
 }
 
 export interface AgentSystemPromptPayload {
-  mode: "normal" | "coding";
+  mode: "normal" | "plugin-pipeline";
   sections: AgentPromptSectionStat[];
   total: {
     chars: number;
@@ -1600,7 +1599,7 @@ export interface AgentSystemPromptPayload {
 /** 上下文诊断：系统提示词 + 工具定义 + 会话历史（带正文）。 */
 export function fetchAgentSystemPromptApi(
   opts: {
-    mode?: "normal" | "coding";
+    mode?: "normal" | "plugin-pipeline";
     sessionId?: string | null;
     domainId?: string | null;
     documentId?: string | null;
@@ -1661,40 +1660,34 @@ export interface AgentSessionListResponse {
   sessions: AgentSessionSummary[];
 }
 
-export type AgentSessionMode = "normal" | "coding" | "plugin-pipeline";
+export type AgentSessionMode = "normal" | "plugin-pipeline";
 
 export function fetchAgentSessionApi(
   mode: AgentSessionMode = "normal",
-  documentId?: string | null,
 ): Promise<AgentSessionResponse> {
   const params = new URLSearchParams();
   if (mode !== "normal") params.set("mode", mode);
-  if (mode === "coding" && documentId) params.set("documentId", documentId);
   const q = params.toString();
   return api<AgentSessionResponse>(`/api/agent/session${q ? `?${q}` : ""}`);
 }
 
 export function fetchAgentSessionsApi(
   mode: AgentSessionMode = "normal",
-  documentId?: string | null,
 ): Promise<AgentSessionListResponse> {
   const params = new URLSearchParams();
   if (mode !== "normal") params.set("mode", mode);
-  if (mode === "coding" && documentId) params.set("documentId", documentId);
   const q = params.toString();
   return api<AgentSessionListResponse>(`/api/agent/sessions${q ? `?${q}` : ""}`);
 }
 
 export function createAgentSessionApi(
   mode: AgentSessionMode = "normal",
-  documentId?: string | null,
   domainId?: string | null,
 ): Promise<AgentSessionResponse> {
   return api<AgentSessionResponse>("/api/agent/sessions", {
     method: "POST",
     body: JSON.stringify({
       mode,
-      ...(mode === "coding" ? { documentId: documentId ?? null } : {}),
       ...(domainId ? { domainId } : {}),
     }),
   });
@@ -1725,14 +1718,12 @@ export function pinAgentSessionApi(
 export function openAgentSessionApi(
   sessionId: string,
   mode: AgentSessionMode = "normal",
-  documentId?: string | null,
 ): Promise<AgentSessionResponse> {
   return api<AgentSessionResponse>("/api/agent/session/open", {
     method: "POST",
     body: JSON.stringify({
       sessionId,
       mode,
-      ...(mode === "coding" ? { documentId: documentId ?? null } : {}),
     }),
   });
 }
@@ -1749,26 +1740,14 @@ export type AgentSessionCompactResult = {
 /** 主动压缩当前（或指定）session 上下文；不要求已到 85% */
 export function compactAgentSessionApi(
   mode: AgentSessionMode = "normal",
-  opts?: { sessionId?: string; documentId?: string | null },
+  opts?: { sessionId?: string },
 ): Promise<AgentSessionCompactResult> {
   return api<AgentSessionCompactResult>("/api/agent/session/compact", {
     method: "POST",
     body: JSON.stringify({
       mode,
       ...(opts?.sessionId ? { sessionId: opts.sessionId } : {}),
-      ...(mode === "coding" ? { documentId: opts?.documentId ?? null } : {}),
     }),
-  });
-}
-
-/** 空白帮写写回成文后，把 coding session 绑到新 documentId */
-export function bindCodingSessionDocumentApi(
-  sessionId: string,
-  documentId: string,
-): Promise<{ sessionId: string; documentId: string }> {
-  return api("/api/agent/session/bind-document", {
-    method: "POST",
-    body: JSON.stringify({ sessionId, documentId }),
   });
 }
 
@@ -1942,10 +1921,6 @@ export async function streamAgentChatApi(
     skillIds?: string[];
     /** 本轮已上传的附件 id */
     assetIds?: string[];
-    /** coding：帮写工作台当前稿 / 进场快照（放 body，不放 header） */
-    documentId?: string | null;
-    workingMarkdown?: string;
-    baseMarkdown?: string;
     /** plugin-pipeline：右侧当前草稿 YAML */
     pipelineCurrentYaml?: string | null;
     /** normal：当前 UI 域 / 打开文 / 图谱 */
@@ -1959,11 +1934,7 @@ export async function streamAgentChatApi(
   },
 ): Promise<void> {
   const mode: AgentSessionMode =
-    opts.mode === "coding"
-      ? "coding"
-      : opts.mode === "plugin-pipeline"
-        ? "plugin-pipeline"
-        : "normal";
+    opts.mode === "plugin-pipeline" ? "plugin-pipeline" : "normal";
   const body: Record<string, unknown> = {
     message,
     mode,
@@ -1976,11 +1947,7 @@ export async function streamAgentChatApi(
         ? opts.skillIds
         : undefined;
   if (names) body.skillNames = names;
-  if (mode === "coding") {
-    if (opts.documentId !== undefined) body.documentId = opts.documentId;
-    if (typeof opts.workingMarkdown === "string") body.workingMarkdown = opts.workingMarkdown;
-    if (typeof opts.baseMarkdown === "string") body.baseMarkdown = opts.baseMarkdown;
-  } else if (mode === "plugin-pipeline") {
+  if (mode === "plugin-pipeline") {
     if (typeof opts.pipelineCurrentYaml === "string") {
       body.pipelineCurrentYaml = opts.pipelineCurrentYaml;
     }

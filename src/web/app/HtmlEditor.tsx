@@ -2,7 +2,7 @@
  * HtmlEditor — HTML 文档正文 + DocChrome 顶栏。
  *
  * 默认预览（忽略 autoEdit）；预览/编辑经 leadingExtra。
- * 帮写 / 评论由政策 aiWrite、comments 开放（落盘管道在 App）。
+ * 评论由政策 comments 开放（落盘管道在 App）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, History, ShieldUser, Star, Users } from "lucide-react";

@@ -431,9 +431,9 @@ function emitToolCallPreparing(
   const detail =
     detailFromToolCallCard(card) || toolCallPreparingDetail(toolName, args);
   const body = isWriteTool(toolName) ? writeToolBodyText(toolName, args) : "";
-  // 帮写/覆写更密推送，卡片增量滚动更跟手；读工具跟入参变化推，避免停在「正在准备参数」
+  // 覆写更密推送，卡片增量滚动更跟手；读工具跟入参变化推，避免停在「正在准备参数」
   const bucketSize =
-    toolName === "set_markdown_document" || toolName === "overwrite_document"
+    toolName === "overwrite_document"
       ? 48
       : isWriteTool(toolName)
         ? 100
