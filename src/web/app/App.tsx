@@ -945,9 +945,9 @@ export function App() {
     }
   }
 
-  /** AI 覆写文档成功：直接触发拉取更新逻辑 */
   /**
-   * 助手已在服务端发布成功：若当前正打开该文，清本地草稿并拉远端（等同「拉取更新」且不被草稿挡住）。
+   * 助手已在服务端发布成功：只有当前打开该文且没有未发布草稿时，才拉远端最新正文。
+   * 有草稿说明用户可能正在写，保留本地编辑，不删草稿、不自动覆盖。
    */
   async function handleDocumentOverwritten(payload: {
     documentId: string;
@@ -957,6 +957,9 @@ export function App() {
     const hitPrimary = activeDocMeta?.documentId === docId;
     const hitSecondary = secondaryMeta?.documentId === docId;
     if (!hitPrimary && !hitSecondary) return;
+
+    const draft = await getDraft(docId);
+    if (draft && !draft.published) return;
 
     await deleteDraft(docId);
     await clearDraftConflict(docId);
