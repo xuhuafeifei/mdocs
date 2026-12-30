@@ -16,6 +16,11 @@
 
 发布成功且可跳过 bump 时，仍把 `editorContent`（及分屏 secondary）**同步为 GET 到的 `doc.content`**，不 bump revision。live 实例不重载；卸载再挂载用的是已发布正文。
 
+> **后续（2026-12-30）**：该同步触发了新问题——`<Editor content>` prop 变化导致 lobe
+> 编辑器重新初始化、全量重解析，mermaid/markmap 展开态被收拢。已收窄：
+> `serverMatchesPublished` 时不再同步 content，设置往返兜底交由卸载
+> `onContentChange`。见 [publish-mermaid-collapse-editor-reinit-2026-12-30](./publish-mermaid-collapse-editor-reinit-2026-12-30.md)。
+
 未发布的本地编辑走另一条：卸载时才把 live JSON 写回 `editorContent`。见 [settings-roundtrip-stale-editor-content-2026-12-07](./settings-roundtrip-stale-editor-content-2026-12-07.md)。挂载中不能 set `initialContent`。
 
 ## 定位

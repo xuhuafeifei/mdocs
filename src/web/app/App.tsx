@@ -1140,7 +1140,11 @@ export function App() {
    * publish 成功后：删草稿 + GET 拉新 meta。
    * 若仍打开本篇：更新 head / 清「未保存」。
    * 服务端正文已与刚发布内容一致时不 bump contentRevision（避免 live setDocument 视口跳动），
-   * 但仍须把 editorContent 同步成服务端正文——否则进出设置卸载再挂载会喂回过期的 React 态。
+   * 此时也不把服务端正文喂回 editorContent：live 编辑器持有的就是刚发布正文
+   * （仅 Lexical 节点 id 噪声差异），喂回会让 <Editor content> prop 变化，
+   * 触发 lobe 编辑器重新初始化（全量重解析），代码块/图谱的展开态被收拢；
+   * 设置往返的兜底由 DocumentEditor 卸载时 onContentChange 交回 live JSON。
+   * 仅当服务端正文与刚发布内容不一致（真变更）时才同步 editorContent。
    */
   async function finalizeAfterPublish(
     docId: string,
@@ -1161,15 +1165,26 @@ export function App() {
       if (serverMatchesPublished || serverMatchesLoaded) {
         // 不 bump revision → DocumentEditor 不会对仍挂载的实例 setDocument；
         // 但 content 必须对齐，供卸载后再挂载（设置往返）使用。
-        if (
-          prev?.documentId === docId &&
-          (prev.content !== doc.content || prev.displayName !== doc.displayName)
-        ) {
-          setEditorContent({
-            documentId: docId,
-            content: doc.content,
-            displayName: doc.displayName,
-          });
+        if (prev?.documentId === docId) {
+          if (serverMatchesPublished) {
+            // 只对齐 displayName；content 保持 React 态不变（见上方注释）
+            if (prev.displayName !== doc.displayName) {
+              setEditorContent({
+                documentId: docId,
+                content: prev.content,
+                displayName: doc.displayName,
+              });
+            }
+          } else if (
+            prev.content !== doc.content ||
+            prev.displayName !== doc.displayName
+          ) {
+            setEditorContent({
+              documentId: docId,
+              content: doc.content,
+              displayName: doc.displayName,
+            });
+          }
         }
       } else {
         loadEditorFromServer(doc);
