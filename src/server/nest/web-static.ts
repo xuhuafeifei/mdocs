@@ -4,6 +4,7 @@
  * Nest 对未匹配路由会直接 404（不 next），所以静态/SPA 必须挂在 Nest 之前；
  * SPA 对 `/api` 调用 next()，把 API 交给后面的 Nest。
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import compression from "compression";
@@ -92,8 +93,9 @@ export function mountWebStatic(server: Application): void {
     }
     const indexHtml = path.join(cfg.webDistDir, "index.html");
     if (fs.existsSync(indexHtml)) {
-      res.type("html");
-      res.sendFile(indexHtml);
+      res.setHeader("Content-Type", "text/html; charset=UTF-8");
+      setHtmlEtag(res, indexHtml);
+      res.send(fs.readFileSync(indexHtml));
     } else {
       res.status(404).end();
     }
@@ -113,6 +115,19 @@ function setWebAssetHeaders(res: Response, filePath: string): void {
   const ext = path.extname(filePath).toLowerCase();
   const ct = WEB_ASSET_CONTENT_TYPE[ext];
   if (ct) res.setHeader("Content-Type", ct);
+  // npm tarball 把 mtime 固定为 1985，express 默认 ETag 只由 size+mtime 生成：
+  // 换版后 index.html 字节数若相同 → ETag 碰撞 → 304 继续用旧 HTML →
+  // 引用已删旧 chunk → 模块 MIME 报错。HTML 改用内容 hash 作 ETag。
+  if (ext === ".html") setHtmlEtag(res, filePath);
+}
+
+function setHtmlEtag(res: Response, filePath: string): void {
+  try {
+    const hash = createHash("sha1").update(fs.readFileSync(filePath)).digest("base64url");
+    res.setHeader("ETag", `"${hash}"`);
+  } catch {
+    /* 读取失败沿用默认 ETag */
+  }
 }
 
 function looksLikeStaticAsset(urlPath: string): boolean {
