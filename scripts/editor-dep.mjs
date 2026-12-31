@@ -2,7 +2,7 @@
 /**
  * 切换 mdocs 依赖的编辑器来源：
  *
- *   node scripts/editor-dep.mjs published   # 默认：npm 上的 @fgbg/lobe-editor（GitHub 用这个）
+ *   node scripts/editor-dep.mjs published   # 默认：npm 上的 @xhff/lobe-editor（GitHub 用这个）
  *   node scripts/editor-dep.mjs local       # 本地 vendor/lobe-editor 的构建产物（改 fork 时用）
  *
  * 为什么要有这个开关：仓库里必须引用「发布后的包」，否则别人 clone 下来拿不到你的 fork；
@@ -18,7 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PKG = path.join(ROOT, 'package.json');
 const VENDOR = path.join(ROOT, 'vendor/lobe-editor/package.json');
 /** vendor 不在时 published 回退版本（与最近一次本地 fork 对齐） */
-const DEFAULT_PUBLISHED_VERSION = '1.0.0-fork.46';
+const DEFAULT_PUBLISHED_VERSION = '1.0.0-fork.47';
 
 const mode = process.argv[2];
 if (mode !== 'local' && mode !== 'published') {
@@ -32,7 +32,7 @@ function resolvePublishedVersion() {
   }
   const pkg = JSON.parse(fs.readFileSync(PKG, 'utf8'));
   const current = String(pkg.dependencies?.['@lobehub/editor'] ?? '');
-  const m = /^npm:@fgbg\/lobe-editor@(.+)$/.exec(current);
+  const m = /^npm:@xhff\/lobe-editor@(.+)$/.exec(current);
   if (m?.[1]) return m[1];
   return DEFAULT_PUBLISHED_VERSION;
 }
@@ -45,7 +45,7 @@ if (mode === 'local' && !fs.existsSync(VENDOR)) {
 const target =
   mode === 'local'
     ? 'file:vendor/lobe-editor'
-    : `npm:@fgbg/lobe-editor@${resolvePublishedVersion()}`;
+    : `npm:@xhff/lobe-editor@${resolvePublishedVersion()}`;
 
 const pkg = JSON.parse(fs.readFileSync(PKG, 'utf8'));
 const current = pkg.dependencies['@lobehub/editor'];
