@@ -285,7 +285,11 @@ function installDepsPreferOffline(pkgRoot: string, registry: string): void {
     const msg = r.stderr || r.stdout || "";
     if (/reading 'matches'|ETARGET|No matching version/i.test(msg)) {
       log("npm install 异常（别名包/缓存），改走强制 pack 编辑器后重试…");
-      for (const rel of ["node_modules/@lobehub/editor", "node_modules/@fgbg/lobe-editor"]) {
+      for (const rel of [
+        "node_modules/@lobehub/editor",
+        "node_modules/@fgbg/lobe-editor",
+        "node_modules/@xhff/lobe-editor",
+      ]) {
         fs.rmSync(path.join(pkgRoot, rel), { recursive: true, force: true });
       }
       forceInstallAliasedLobeEditor(pkgRoot, registry);
