@@ -1910,6 +1910,14 @@ export async function uploadAgentAttachmentApi(
   return body.data;
 }
 
+/** 获取可在系统浏览器直接打开的短期签名地址（仅当前访客本人可申请） */
+export async function fetchAgentAttachmentShareUrlApi(id: string): Promise<string> {
+  const data = await api<{ url: string }>(
+    `/api/agent/attachments/${encodeURIComponent(id)}/share-url`,
+  );
+  return data.url;
+}
+
 /** POST /api/agent/chat，解析 SSE；断开订阅不取消服务端 run */
 export async function streamAgentChatApi(
   message: string,
@@ -2201,4 +2209,3 @@ export function deleteMemeApi(id: string): Promise<{ deleted: boolean }> {
     method: "DELETE",
   });
 }
-

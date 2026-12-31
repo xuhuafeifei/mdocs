@@ -92,6 +92,7 @@ import {
   formatDraftPublishFailureMessage,
 } from "./draftPublishFailure";
 import { useAutoPublish } from "./hooks/useAutoPublish";
+import { hasBlobMediaUrl } from "./mediaActions";
 import { useDocumentVersion } from "./hooks/useDocumentVersion";
 import { installAssetLinkDownloads } from "./assetLinkDownload";
 import { FILE_TYPE } from "../../shared/file-types";
@@ -2030,6 +2031,9 @@ export function App() {
         }
         const latest = await getDraft(docId);
         if (!latest) return;
+        if (hasBlobMediaUrl(latest.content)) {
+          throw new Error("草稿中存在未上传成功的图片，请在编辑器中重新上传后再发布");
+        }
         await updateDocumentApi(docId, {
           content: latest.content,
           displayName: latest.displayName,

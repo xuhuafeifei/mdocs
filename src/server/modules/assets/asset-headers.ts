@@ -42,14 +42,14 @@ export function isAllowedAssetUpload(_originalname: string, _mimetype: string): 
   return true;
 }
 
-function sanitizeDownloadName(raw: string | undefined): string | null {
+export function sanitizeDownloadName(raw: string | undefined): string | null {
   if (!raw) return null;
   const base = raw.replace(/\\/g, "/").split("/").pop()?.replace(/[\r\n"]/g, "").trim() ?? "";
   if (!base || base === "." || base === "..") return null;
   return base.slice(0, 180);
 }
 
-function contentDispositionAttachment(filename: string): string {
+export function contentDispositionAttachment(filename: string): string {
   const ascii = filename.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
@@ -65,6 +65,15 @@ export function buildAssetResponseHeaders(
 ): { contentType: string; contentDisposition?: string } {
   const normalized = ext.toLowerCase();
   if (IMAGE_EXT.has(normalized)) {
+    // 带 name（下载请求）时强制下载：WKWebView / Android WebView
+    // 只有 attachment + octet-stream 才会可靠走到原生下载回调。
+    if (requestedName) {
+      const filename = sanitizeDownloadName(requestedName) ?? storedName;
+      return {
+        contentType: "application/octet-stream",
+        contentDisposition: contentDispositionAttachment(filename),
+      };
+    }
     return { contentType: CONTENT_TYPE_BY_EXT[normalized] ?? "application/octet-stream" };
   }
   const filename = sanitizeDownloadName(requestedName) ?? storedName;

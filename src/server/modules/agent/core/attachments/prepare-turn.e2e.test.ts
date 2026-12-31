@@ -38,6 +38,11 @@ function fakeStore(files: Record<string, { meta: AssetMeta; data: Uint8Array }>)
       if (!f) throw new Error("attachment_not_found");
       return f;
     },
+    async readShared(input) {
+      const f = files[input.id];
+      if (!f) throw new Error("attachment_not_found");
+      return f;
+    },
     async purgeExpiredStaging() {
       return 0;
     },

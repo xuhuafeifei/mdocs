@@ -3628,6 +3628,36 @@
   white-space: nowrap;
 }
 
+.mdocs-agent-image-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.mdocs-agent-image-preview-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.62);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.mdocs-agent-image-preview-action:hover {
+  background: rgba(15, 23, 42, 0.82);
+}
+
+.mdocs-agent-image-preview-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .mdocs-agent-image-preview-close {
   position: absolute;
   top: 8px;
@@ -9795,4 +9825,3 @@ strong.label {
   white-space: pre-wrap;
   word-break: break-word;
 }
-

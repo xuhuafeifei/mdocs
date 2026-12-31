@@ -16,7 +16,7 @@ import {
   resolveVisitorFromRequest,
 } from "../../modules/visitor/service/resolve-request-visitor.js";
 import { VisitorError } from "../../modules/visitor/service/visitor.service.js";
-import { VisitorContext } from "../context/visitor.context.js";
+import { attachVisitorToRequest, VisitorContext } from "../context/visitor.context.js";
 
 /** 无需身份认证即可访问的路径白名单（相对 /api，与旧 Express mount 一致） */
 const EXEMPT_PATHS = new Set<string>([
@@ -34,6 +34,7 @@ export class VisitorAuthMiddleware implements NestMiddleware {
     // 对豁免 / 可选鉴权路径仍尝试解析令牌（若有），但不强制要求
     if (isOptionalAuth(req.method, path, req)) {
       const visitor = resolveVisitorFromRequest(req);
+      attachVisitorToRequest(req, visitor);
       VisitorContext.run(visitor, () => next());
       return;
     }
@@ -57,6 +58,7 @@ export class VisitorAuthMiddleware implements NestMiddleware {
     }
 
     // 认证通过：写入请求级 ALS，供 Guard / @VisitorId 共用
+    attachVisitorToRequest(req, visitor);
     VisitorContext.run(visitor, () => next());
   }
 }
@@ -101,5 +103,6 @@ function isOptionalAuth(method: string, path: string, req?: Request): boolean {
   if (method !== "GET") return false;
   if (/^\/documents\/[^/]+\/comments\/?$/.test(path)) return true;
   if (/^\/assets\/[^/]+\/?$/.test(path)) return true;
+  if (/^\/agent\/attachments\/share\/[^/]+\/?$/.test(path)) return true;
   return false;
 }

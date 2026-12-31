@@ -99,23 +99,66 @@ pub fn is_shell_setup_url(url: &Url) -> bool {
     url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
 }
 
-/// 同源 `/api/assets/` 非图片附件。
+fn asset_ext(url: &Url) -> Option<String> {
+    let base = url.path().rsplit('/').next().unwrap_or("");
+    let dot = base.rfind('.')?;
+    if dot == 0 {
+        return None;
+    }
+    Some(base[dot + 1..].to_ascii_lowercase())
+}
+
+fn has_download_query(url: &Url) -> bool {
+    url.query_pairs()
+        .any(|(key, _)| key.as_ref() == "download" || key.as_ref() == "name")
+}
+
+/// `/api/assets/` 图片（`?download=1` / `?name=` 下载请求除外）。
+pub fn is_image_asset(url: &Url) -> bool {
+    if !url.path().starts_with("/api/assets/") {
+        return false;
+    }
+    matches!(
+        asset_ext(url).as_deref(),
+        Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "ico" | "bmp" | "jfif" | "pjpeg")
+    )
+}
+
+/// 同源可公开/可分享的图片资源：新窗口请求交给系统浏览器（在浏览器中打开）。
+pub fn is_browser_openable_asset(url: &Url) -> bool {
+    if has_download_query(url) {
+        return false;
+    }
+    if url.path().starts_with("/api/agent/attachments/share/") {
+        return true;
+    }
+    is_image_asset(url)
+}
+
+/// 同源 `/api/assets/` / `/api/agent/attachments/` 附件下载。
+/// 图片带 `?download=1` / `?name=` 时也走下载（避免 blob: 链接在 WebView 里失效）。
 /// macOS：壳内导航 + `Content-Disposition` → `on_download`。
 /// Windows WebView2：同路径常不触发下载事件，壳侧应改走系统浏览器或自下载。
 pub fn is_downloadable_asset(url: &Url) -> bool {
     let path = url.path();
-    if !path.starts_with("/api/assets/") {
+    let is_attachment_path = path.starts_with("/api/assets/")
+        || path.starts_with("/api/agent/attachments/");
+    if !is_attachment_path {
         return false;
     }
-    let base = path.rsplit('/').next().unwrap_or("");
-    let ext = match base.rfind('.') {
-        Some(dot) if dot > 0 => base[dot + 1..].to_ascii_lowercase(),
-        _ => return true, // 无扩展名：按可下载附件处理
+    if path.starts_with("/api/agent/attachments/") {
+        return true;
+    }
+    let Some(ext) = asset_ext(url) else {
+        return true; // 无扩展名：按可下载附件处理
     };
-    !matches!(
+    if matches!(
         ext.as_str(),
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "ico" | "bmp" | "jfif" | "pjpeg"
-    )
+    ) {
+        return has_download_query(url);
+    }
+    true
 }
 
 #[cfg(test)]
@@ -185,11 +228,36 @@ mod tests {
         assert!(!is_downloadable_asset(
             &Url::parse("https://docs.example/api/assets/image.png").unwrap()
         ));
+        assert!(is_downloadable_asset(
+            &Url::parse("https://docs.example/api/assets/image.png?download=1&name=a.png").unwrap()
+        ));
+        assert!(is_downloadable_asset(
+            &Url::parse("https://docs.example/api/agent/attachments/att-1?name=a.png").unwrap()
+        ));
         assert!(!is_downloadable_asset(
             &Url::parse("https://docs.example/other/api/assets/report.pdf").unwrap()
         ));
         assert!(!is_downloadable_asset(
             &Url::parse("https://docs.example/doc/abc").unwrap()
+        ));
+    }
+
+    #[test]
+    fn browser_openable_asset_is_image_without_download_query() {
+        assert!(is_browser_openable_asset(
+            &Url::parse("https://docs.example/api/assets/image.png").unwrap()
+        ));
+        assert!(!is_browser_openable_asset(
+            &Url::parse("https://docs.example/api/assets/image.png?download=1&name=a.png").unwrap()
+        ));
+        assert!(is_browser_openable_asset(
+            &Url::parse(
+                "https://docs.example/api/agent/attachments/share/att-1?exp=1&sig=x"
+            )
+            .unwrap()
+        ));
+        assert!(!is_browser_openable_asset(
+            &Url::parse("https://docs.example/api/assets/report.pdf").unwrap()
         ));
     }
 }

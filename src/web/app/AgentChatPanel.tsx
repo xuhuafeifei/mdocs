@@ -1,4 +1,4 @@
-import { ArrowDown, Check, ChevronDown, ChevronRight, Copy, History, Link2, Maximize2, Minimize2, Network, PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Pencil, Pin, Plus, X } from "lucide-react";
+import { ArrowDown, Check, ChevronDown, ChevronRight, Copy, Download, ExternalLink, History, Link2, Maximize2, Minimize2, Network, PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Pencil, Pin, Plus, X } from "lucide-react";
 import {
   forwardRef,
   memo,
@@ -31,6 +31,7 @@ import {
 } from "./agent-composer-files";
 import { documentIdFromAgentHref } from "./agent-doc-link";
 import { fileMarkKind, fileMarkLabel } from "./agent-file-mark";
+import { downloadMedia, openMediaInBrowser } from "./mediaActions";
 import { memeIdFromSrc, memeImageSrc, renderMemePlaceholders } from "./meme-placeholder";
 import {
   type AgentDocumentTableRow,
@@ -40,6 +41,7 @@ import {
   fetchAgentSessionApi,
   fetchAgentSessionsApi,
   fetchAgentStatusApi,
+  fetchAgentAttachmentShareUrlApi,
   openAgentSessionApi,
   pinAgentSessionApi,
   renameAgentSessionApi,
@@ -187,6 +189,8 @@ function FileTypeMark(props: { name: string; mime?: string; inline?: boolean }) 
 }
 
 function ImagePreviewDialog(props: { src: string; name: string; onClose: () => void }) {
+  const attachmentId = agentAttachmentIdFromSrc(props.src);
+  const [browserUrl, setBrowserUrl] = useState<string | null>(null);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") props.onClose();
@@ -194,6 +198,23 @@ function ImagePreviewDialog(props: { src: string; name: string; onClose: () => v
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [props.onClose]);
+  useEffect(() => {
+    setBrowserUrl(null);
+    if (!attachmentId) return;
+    let cancelled = false;
+    void fetchAgentAttachmentShareUrlApi(attachmentId)
+      .then((url) => {
+        if (!cancelled) setBrowserUrl(url);
+      })
+      .catch(() => {
+        /* 生成分享地址失败时不提供外部打开；下载仍走站内鉴权地址 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attachmentId]);
+  // 站内图片附件需要先换短期签名地址，系统浏览器/外部下载器才能直接取到。
+  const actionSrc = attachmentId ? browserUrl : props.src;
 
   return createPortal(
     <div className="mdocs-agent-image-preview" role="dialog" aria-modal="true" aria-label={props.name}>
@@ -213,11 +234,45 @@ function ImagePreviewDialog(props: { src: string; name: string; onClose: () => v
           <X size={16} aria-hidden />
         </button>
         <img src={props.src} alt={props.name} />
+        <div className="mdocs-agent-image-preview-actions">
+          <button
+            type="button"
+            className="mdocs-agent-image-preview-action"
+            disabled={!actionSrc}
+            onClick={() => {
+              if (actionSrc) void downloadMedia(actionSrc, props.name);
+            }}
+          >
+            <Download size={14} aria-hidden />
+            下载
+          </button>
+          <button
+            type="button"
+            className="mdocs-agent-image-preview-action"
+            disabled={!actionSrc}
+            onClick={() => {
+              if (actionSrc) openMediaInBrowser(actionSrc);
+            }}
+          >
+            <ExternalLink size={14} aria-hidden />
+            在浏览器中打开
+          </button>
+        </div>
         <p>{props.name}</p>
       </div>
     </div>,
     document.body,
   );
+}
+
+function agentAttachmentIdFromSrc(src: string): string | null {
+  try {
+    const pathname = new URL(src, window.location.href).pathname;
+    const match = /^\/api\/agent\/attachments\/([^/]+)$/.exec(pathname);
+    return match ? decodeURIComponent(match[1]!) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 表情包：只用 id 换图，查不到就说明资源没了 */
@@ -1245,10 +1300,7 @@ export const AgentChatPanel = forwardRef<
   const [input, setInput] = useState(() => loadComposerDraft(composerKey));
   const skipComposerSaveRef = useRef(false);
   const [selectedSkillNames, setSelectedSkillNames] = useState<string[]>([]);
-  const [pendingAttachments, setPendingAttachments] = useState<
-    Array<AgentAttachmentUpload & { previewUrl?: string }>
-  >([]);
-  const previewUrlsRef = useRef<string[]>([]);
+  const [pendingAttachments, setPendingAttachments] = useState<AgentAttachmentUpload[]>([]);
   useEffect(() => {
     skipComposerSaveRef.current = true;
     setInput(loadComposerDraft(composerKey));
@@ -1260,12 +1312,6 @@ export const AgentChatPanel = forwardRef<
     }
     saveComposerDraft(composerKey, input);
   }, [composerKey, input]);
-  useEffect(() => {
-    const urls = previewUrlsRef.current;
-    return () => {
-      for (const url of urls) URL.revokeObjectURL(url);
-    };
-  }, []);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [composerDragOver, setComposerDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -2211,9 +2257,7 @@ export const AgentChatPanel = forwardRef<
     try {
       for (const file of files) {
         const uploaded = await uploadAgentAttachmentApi(sid, file);
-        const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
-        if (previewUrl) previewUrlsRef.current.push(previewUrl);
-        setPendingAttachments((prev) => [...prev, { ...uploaded, previewUrl }]);
+        setPendingAttachments((prev) => [...prev, uploaded]);
       }
     } catch (err) {
       setStreamError(err instanceof Error ? err.message : String(err));
@@ -2294,7 +2338,6 @@ export const AgentChatPanel = forwardRef<
           name: a.name,
           mime: a.mime,
           bytes: a.bytes,
-          previewUrl: a.previewUrl,
         }));
     const userMsg: ChatMessage = {
       id: nextId("u"),
@@ -3369,10 +3412,8 @@ export const AgentChatPanel = forwardRef<
                         id={a.id}
                         name={a.name}
                         mime={a.mime}
-                        previewUrl={a.previewUrl}
                         removeDisabled={sending}
                         onRemove={() => {
-                          if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
                           setPendingAttachments((prev) => prev.filter((x) => x.id !== a.id));
                         }}
                       />

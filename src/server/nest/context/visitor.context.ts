@@ -7,6 +7,20 @@ type Store = {
 
 const als = new AsyncLocalStorage<Store>();
 
+type VisitorRequest = {
+  visitor?: Visitors | null;
+};
+
+/** 把当前访客挂到 request 上，供异步拦截器回调里恢复 ALS 上下文。 */
+export function attachVisitorToRequest(req: object, visitor: Visitors | null): void {
+  (req as VisitorRequest).visitor = visitor;
+}
+
+/** 从 request 读取已解析访客（不依赖 ALS）。 */
+export function visitorFromRequest(req: object): Visitors | null {
+  return (req as VisitorRequest).visitor ?? null;
+}
+
 /**
  * 请求级访客上下文（ALS）。
  * 由 VisitorAuthMiddleware 写入；decorators / guards 读取。

@@ -1,0 +1,198 @@
+diff --git a/es/index.js b/es/index.js
+index 78e400d..54e0133 100644
+--- a/es/index.js
++++ b/es/index.js
+@@ -7515,13 +7515,57 @@ function guessFilename(src) {
+ 	} catch {}
+ 	return `image-${Date.now()}.png`;
+ }
++function resolveImageBrowserUrl(src) {
++	if (!src) return null;
++	try {
++		const url = new URL(src, window.location.href);
++		if (url.protocol === "http:" || url.protocol === "https:") return url.href;
++	} catch {}
++	return null;
++}
++function openImageInBrowser(src) {
++	const url = resolveImageBrowserUrl(src);
++	if (!url) return;
++	const opened = window.open(url, "_blank");
++	if (opened) opened.opener = null;
++}
++function sameOriginAssetDownloadUrl(src, name) {
++	try {
++		const page = new URL(window.location.href);
++		const url = new URL(src, page.href);
++		if (url.origin !== page.origin) return null;
++		if (!url.pathname.startsWith("/api/assets/") && !url.pathname.startsWith("/api/agent/attachments/")) return null;
++		url.searchParams.set("download", "1");
++		if (name) url.searchParams.set("name", name);
++		return url.href;
++	} catch {
++		return null;
++	}
++}
+ /**
+-* Download an image URL. Prefers fetch→blob (works for same-origin / CORS-enabled).
+-* Falls back to opening the URL when fetch is blocked.
++* Download an image URL.
++* - Same-origin shell assets navigate to an attachment response so WKWebView /
++*   Android WebView can hand the download to their native download handler.
++* - Other URLs fall back to fetch→blob (keep the object URL alive long enough
++*   for WebKit to start the download).
+ */
+ async function downloadImage(src, filename) {
+ 	if (!src) return;
+ 	const name = filename || guessFilename(src);
++	const direct = sameOriginAssetDownloadUrl(src, name);
++	if (direct) {
++		window.location.assign(direct);
++		return;
++	}
++	if (src.startsWith("data:")) {
++		const a = document.createElement("a");
++		a.href = src;
++		a.download = name;
++		document.body.append(a);
++		a.click();
++		a.remove();
++		return;
++	}
+ 	try {
+ 		const res = await fetch(src);
+ 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+@@ -7534,7 +7578,7 @@ async function downloadImage(src, filename) {
+ 		document.body.append(a);
+ 		a.click();
+ 		a.remove();
+-		URL.revokeObjectURL(objectUrl);
++		setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+ 	} catch {
+ 		const a = document.createElement("a");
+ 		a.href = src;
+@@ -7567,6 +7611,24 @@ const styles$6 = createStaticStyles(({ css, cssVar }) => ({
+ 
+     background-color: color-mix(in srgb, rgb(0, 0, 0) 55%, transparent) !important;
+ 
++    &:hover {
++      background-color: color-mix(in srgb, rgb(0, 0, 0) 75%, transparent) !important;
++    }
++  `,
++	openInBrowserButton: css`
++    pointer-events: auto;
++
++    position: absolute;
++    z-index: 12;
++    inset-block-start: 6px;
++    inset-inline-end: 38px;
++
++    border-radius: ${cssVar.borderRadiusSM};
++
++    color: white !important;
++
++    background-color: color-mix(in srgb, rgb(0, 0, 0) 55%, transparent) !important;
++
+     &:hover {
+       background-color: color-mix(in srgb, rgb(0, 0, 0) 75%, transparent) !important;
+     }
+@@ -7808,7 +7870,12 @@ const ImageEditPopover = memo(({ children, node, handleUpload, onPickFile }) =>
+ 	]);
+ 	const handleDownload = useCallback(() => {
+ 		if (!node.src) return;
+-		downloadImage(node.src);
++		downloadImage(node.src, node.altText || void 0);
++	}, [node]);
++	const canOpenInBrowser = Boolean(resolveImageBrowserUrl(node.src));
++	const handleOpenInBrowser = useCallback(() => {
++		if (!node.src) return;
++		openImageInBrowser(node.src);
+ 	}, [node]);
+ 	return /* @__PURE__ */ jsx(Popover, {
+ 		arrow: false,
+@@ -7839,6 +7906,13 @@ const ImageEditPopover = memo(({ children, node, handleUpload, onPickFile }) =>
+ 						type: "text",
+ 						children: t("image.download")
+ 					}),
++					canOpenInBrowser && /* @__PURE__ */ jsx(Button, {
++						icon: /* @__PURE__ */ jsx(Icon, { icon: ExternalLinkIcon }),
++						onClick: handleOpenInBrowser,
++						size: "small",
++						type: "text",
++						children: t("image.openInBrowser")
++					}),
+ 					handleUpload && /* @__PURE__ */ jsxs(Fragment, { children: [!onPickFile && /* @__PURE__ */ jsx("input", {
+ 						accept: "image/*",
+ 						onChange: handleFileChange,
+@@ -8050,7 +8124,14 @@ const Image$2 = memo(({ node, className, enableImagePreview = true, showScaleInf
+ 		e.stopPropagation();
+ 		e.preventDefault();
+ 		if (!node.src) return;
+-		downloadImage(node.src);
++		downloadImage(node.src, node.altText || void 0);
++	}, [node]);
++	const canOpenInBrowser = Boolean(resolveImageBrowserUrl(node.src));
++	const handleOpenInBrowser = useCallback((e) => {
++		e.stopPropagation();
++		e.preventDefault();
++		if (!node.src) return;
++		openImageInBrowser(node.src);
+ 	}, [node]);
+ 	useLexicalEditor((editor) => {
+ 		editorRef.current = editor;
+@@ -8195,13 +8276,22 @@ const Image$2 = memo(({ node, className, enableImagePreview = true, showScaleInf
+ 					className: styles$6.scaleInfo,
+ 					children: [Math.round(scale * 100), "%"]
+ 				}),
+-				isSelected && node.status === "uploaded" && node.src && /* @__PURE__ */ jsx(ActionIcon, {
+-					className: styles$6.downloadButton,
+-					icon: DownloadIcon,
+-					onClick: handleDownload,
+-					size: "small",
+-					title: t("image.download")
+-				}),
++				isSelected && node.status === "uploaded" && node.src && /* @__PURE__ */ jsxs(Fragment, { children: [
++					canOpenInBrowser && /* @__PURE__ */ jsx(ActionIcon, {
++						className: styles$6.openInBrowserButton,
++						icon: ExternalLinkIcon,
++						onClick: handleOpenInBrowser,
++						size: "small",
++						title: t("image.openInBrowser")
++					}),
++					/* @__PURE__ */ jsx(ActionIcon, {
++						className: styles$6.downloadButton,
++						icon: DownloadIcon,
++						onClick: handleDownload,
++						size: "small",
++						title: t("image.download")
++					})
++				] }),
+ 				(isHovered || isSelected || isResizing) && node.status === "uploaded" && /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx(ResizeHandle, {
+ 					imageRef,
+ 					isBlock,
+@@ -12130,3 +12220,5 @@ function disableHotReload() {
+ }
+ //#endregion
+ export { $closest, $closestNodeType, $createAlertNode, $createCursorNode, $createDiffChromeNode, $createDiffHunkNode, $createMarkmapNode, $createMeta2dNode, $getNearestNodeFromDOMNode, $getNodeFromDOMNode, $isAlertNode, $isCardLikeElementNode, $isCursorNode, $isDiffChromeNode, $isDiffHunkNode, $isMarkmapNode, $isMeta2dNode, ACCEPT_DIFF_OP_COMMAND, ALERT_HEADER_SELECTOR, ALERT_TYPES, ANCHOR_PADDING_CSS_VAR, APPLY_DIFF_OP_COMMAND, AlertNode, AlertPlugin, AutoCompletePlugin, BlockMenuService, BlockPlugin, CardLikeElementNode, CodePlugin, CodeblockPlugin, CodemirrorPlugin, CommonPlugin, DEFAULT_ALERT_TYPE, DEFAULT_BLOCK_ANCHOR_PADDING, DEFAULT_HEADLESS_EDITOR_PLUGINS, DOM_DOCUMENT_FRAGMENT_TYPE, DOM_DOCUMENT_TYPE, DOM_ELEMENT_TYPE, DOM_TEXT_TYPE, DataSource, DiffChromeNode, DiffHunkNode, DiffPlugin, EDITOR_THEME_KEY, FilePlugin, GET_MARKDOWN_SELECTION_COMMAND, HIDE_TOOLBAR_COMMAND, HOVER_COMMAND, HRPlugin, HeadlessEditor, HotkeyEnum, HotkeyScopeEnum, IBlockMenuService, ILinkService, IMarkdownShortCutService, INSERT_ALERT_COMMAND, INSERT_CHECK_LIST_COMMAND, INSERT_CODEINLINE_COMMAND, INSERT_CODEMIRROR_COMMAND, INSERT_FILE_COMMAND, INSERT_HEADING_COMMAND, INSERT_HORIZONTAL_RULE_COMMAND, INSERT_IMAGE_COMMAND, INSERT_LINK_COMMAND, INSERT_LINK_HIGHLIGHT_COMMAND, INSERT_MARKDOWN_COMMAND, INSERT_MARKMAP_COMMAND, INSERT_MATH_COMMAND, INSERT_MENTION_COMMAND, INSERT_META2D_COMMAND, INSERT_ORDERED_LIST_COMMAND, INSERT_QUOTE_COMMAND, INSERT_TABLE_COMMAND, INSERT_UNORDERED_LIST_COMMAND, INodePlugin, INodeService, IUploadService, ImagePlugin, Kernel, KeyEnum, LexicalErrorBoundary, LexicalPortalContainer, LinkHighlightPlugin, LinkPlugin, ListPlugin, MARKDOWN_READER_LEVEL_HIGH, MARKDOWN_READER_LEVEL_NORMAL, MARKDOWN_WRITER_LEVEL_MAX, MOVE_BLOCK_COMMAND, MarkdownPlugin, MarkmapNode, MarkmapPlugin, MarkmapWithErrorBoundary, MathPlugin, MentionPlugin, MermaidWithErrorBoundary, Meta2dNode, Meta2dPlugin, OutlinePanel, OutlineProvider, OutlineToolbar, REJECT_DIFF_OP_COMMAND, REMOVE_LIST_COMMAND, ReactAlertPlugin, ReactAutoCompletePlugin, ReactBlockPlugin, ReactCodePlugin, ReactCodeblockPlugin, ReactCodemirrorPlugin, ReactDiffPlugin, ReactEditor, ReactEditorContent, ReactFilePlugin, ReactHRPlugin, ReactImagePlugin, ReactLinkHighlightPlugin, ReactLinkPlugin, ReactListPlugin, ReactMarkdownPlugin, ReactMarkmapPlugin, ReactMathPlugin, ReactMentionPlugin, ReactMeta2dPlugin, ReactNodePlugin, ReactPlainText, ReactSlashOption, ReactSlashPlugin, ReactTablePlugin, ReactToolbarPlugin, SELECT_AFTER_CODEMIRROR_COMMAND, SELECT_BEFORE_CODEMIRROR_COMMAND, SELECT_TABLE_COMMAND, SHOW_TOOLBAR_COMMAND, SUPPORTED_SHIKI_LANGUAGE_IDS, SlashMenu, SlashPlugin, TablePlugin, UPDATE_ALERT_COMMAND, UPDATE_CODEBLOCK_LANG, UPDATE_LIST_START_COMMAND, UPLOAD_PRIORITY_HIGH, UPLOAD_PRIORITY_LOW, UPLOAD_PRIORITY_MEDIUM, UploadPlugin, acceptAllDiffOps, acceptDiffHunkByKey, acceptDiffOp, applyBatchSlotRanges, assert, assertCanPublish, blockPlainText, browserDebug, supportedLanguagesInfo as bundledLanguagesInfo, supportedLanguagesInfo, compareNodeOrder, countNodes, createDebugLogger, createEmptyEditorState, createHeadlessEditor, cursorNodeSerialized, debugLogger, debugLoggers, detectCodeLanguage, detectLanguage, devConsole, disableHotReload, enUS, enableHotReload, flattenCanonicalState, genServiceId, generateEditorId, getCanonicalEditorState, getHotkeyById, getKernelFromEditor, getKernelFromEditorConfig, getNodeKeyFromDOMNode, getParentElement, hasPendingDiff, insertAfterSlot, isAlertType, isDOMNode, isDocumentFragment, isPunctuationChar, isPureUrl, isValidUrl, looksLikeMermaidDiagramSyntax, makeParagraphBlock, materializeCanonical, moment, noop, normalizeAlertType, overwriteAll, overwriteAllFromState, prodSafeLogger, reconcileDecorator, registerBlockMoveCommand, registerEditorKernel, registerLinkHighlightCommand, registerToolbarCommand, rejectAllDiffOps, rejectDiffHunkByKey, rejectDiffOp, removeSlot, resetRandomKey, scrollIntoView, setFoldAll, unregisterEditorKernel, updateSlot, useLexicalComposerContext, useLexicalEditor, useOutlineActionItem, useOutlineVisibility, useOutlineVisibilityContext, useOutlineVisibilityToggle, zhCN };
++
++// patch-test
+diff --git a/es/style-CmDYuKEH.js b/es/style-CmDYuKEH.js
+index 2184607..7ff792c 100644
+--- a/es/style-CmDYuKEH.js
++++ b/es/style-CmDYuKEH.js
+@@ -41,6 +41,7 @@ var init_zh_CN = __esmMin((() => {
+ 		image: {
+ 			broken: "图片加载失败",
+ 			download: "下载",
++			openInBrowser: "在浏览器中打开",
+ 			replace: "替换"
+ 		},
+ 		alert: {
+@@ -233,6 +234,7 @@ var init_locale = __esmMin((() => {
+ 		image: {
+ 			broken: "Broken image",
+ 			download: "Download",
++			openInBrowser: "Open in browser",
+ 			replace: "Replace"
+ 		},
+ 		alert: {

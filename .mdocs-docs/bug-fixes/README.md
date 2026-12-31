@@ -43,4 +43,5 @@
 | [paste-keeps-blank-lines-2026-12-07](./paste-keeps-blank-lines-2026-12-07.md) | 粘贴多换行时多余空行全部保留 |
 | [doc-scroll-restore-bottom-and-settings-2026-11-20](./doc-scroll-restore-bottom-and-settings-2026-11-20.md) | 打开文档默认置底；进出设置丢滚动 |
 | [pull-merge-diff-hunk-blank-screen-2026-11-04](./pull-merge-diff-hunk-blank-screen-2026-11-04.md) | Diff/Keep All 后拉取进合并，桥遇 diff-hunk 抛错→整页「mdocs 加载中」 |
+| [image-download-blob-webview-2026-12-30](./image-download-blob-webview-2026-12-30.md) | 图片 blob 下载在桌面/手机壳无效；改 HTTP 下载并加在浏览器中打开 |
 | [publish-mermaid-collapse-editor-reinit-2026-12-30](./publish-mermaid-collapse-editor-reinit-2026-12-30.md) | 发布收拢 mermaid/markmap 展开态；Editor content prop 变化触发重初始化 |

@@ -90,6 +90,7 @@ import type { VisitorDirectoryEntry } from "../../shared/types/visitor";
 import { VisitorPickerModal } from "./VisitorPickerModal";
 import { VersionHistoryPanel } from "./VersionHistoryPanel";
 import { computeDocumentStats, type DocTextStats } from "./docPlainCharCount";
+import { hasBlobMediaUrl } from "./mediaActions";
 
 const LexicalLinesReview = lazy(() =>
   import("./lexical-lines/LexicalLinesReview").then((m) => ({
@@ -521,6 +522,24 @@ export function DocumentEditor(props: DocumentEditorProps) {
   const liveJsonRef = useRef<string | null>(null);
   const onContentChangeRef = useRef(props.onContentChange);
   onContentChangeRef.current = props.onContentChange;
+  // 图片上传完成前编辑器里是临时 blob URL；保存/发布前等它换成服务器地址，
+  // 避免把只属于当前浏览器会话的 blob 地址写进草稿或服务端。
+  const pendingImageUploadsRef = useRef<Set<Promise<unknown>>>(new Set());
+  const trackImageUpload = useCallback(<T,>(upload: Promise<T>): Promise<T> => {
+    pendingImageUploadsRef.current.add(upload);
+    upload.then(
+      () => pendingImageUploadsRef.current.delete(upload),
+      () => pendingImageUploadsRef.current.delete(upload),
+    );
+    return upload;
+  }, []);
+  const waitForPendingImageUploads = useCallback(async () => {
+    while (pendingImageUploadsRef.current.size > 0) {
+      await Promise.allSettled(Array.from(pendingImageUploadsRef.current));
+    }
+    // 等 editor.update 把服务器 URL 写回节点后再序列化
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+  }, []);
 
   /**
    * 自动保存仅持久化正文与 displayName；localBaseCommitId 仅在首次生成草稿时写入。
@@ -544,6 +563,7 @@ export function DocumentEditor(props: DocumentEditorProps) {
       domainId: props.meta.domainId,
     },
     seedDraftExists: props.hasLocalDraft,
+    beforeSave: waitForPendingImageUploads,
     onLiveJson: (json) => {
       liveJsonRef.current = json;
     },
@@ -883,9 +903,14 @@ export function DocumentEditor(props: DocumentEditorProps) {
     // 标记发布中，禁用发布按钮
     setBusy(true);
     try {
+      await waitForPendingImageUploads();
       // 将编辑器内容序列化为 Lexical JSON 字符串
       const content = safeLexicalJsonString(editor);
       if (!content) return;
+      if (hasBlobMediaUrl(content)) {
+        props.onShowError?.("图片尚未上传成功，请重新上传后再发布");
+        return;
+      }
       // 调用 App.tsx 传入的 onPublish，执行实际的 API 请求
       await props.onPublish(content, displayName, props.meta.documentId);
     } catch (err) {
@@ -956,10 +981,15 @@ export function DocumentEditor(props: DocumentEditorProps) {
     }
     setPermissionBusy(true);
     try {
+      await waitForPendingImageUploads();
       const content =
         editor
           ? safeLexicalJsonString(editor)
           : null;
+      if (content && hasBlobMediaUrl(content)) {
+        props.onShowError?.("图片尚未上传成功，请重新上传后再保存");
+        return;
+      }
       const payload = content ?? props.initialContent;
       await props.onPublish(payload, displayName, props.meta.documentId, permissionDraft);
       setShowPermissionDialog(false);
@@ -1007,6 +1037,7 @@ export function DocumentEditor(props: DocumentEditorProps) {
   async function saveDraft(): Promise<void> {
     // 没有编辑器实例或没有编辑权限时不保存
     if (!editor || !props.canEdit) return;
+    await waitForPendingImageUploads();
     // 进设置会卸载编辑器。这里只记进 ref，卸载时再写回 editorContent。
     // 挂载中 setState 会改 initialContent，onInit 会再 setDocument。
     const jsonContent = safeLexicalJsonString(editor);
@@ -1019,6 +1050,10 @@ export function DocumentEditor(props: DocumentEditorProps) {
       return;
     }
     if (!jsonContent) return;
+    if (hasBlobMediaUrl(jsonContent)) {
+      console.warn("[DocumentEditor.saveDraft] skipped: temporary blob media URL present");
+      return;
+    }
     console.log("[DocumentEditor.saveDraft] saving draft, documentId:", props.meta.documentId, "content preview:", jsonContent.slice(0, 80));
     // Mark as saved synchronously BEFORE async IndexedDB write,
     // so the navigation guard sees clean state immediately.
@@ -1189,7 +1224,6 @@ export function DocumentEditor(props: DocumentEditorProps) {
       MdocsDiffPlugin,
       ReactListPlugin,
       ReactLinkPlugin,
-      ReactImagePlugin,
       ReactCodemirrorPlugin,
       ReactHRPlugin,
       ReactTablePlugin,
@@ -1224,24 +1258,41 @@ export function DocumentEditor(props: DocumentEditorProps) {
       // 图片插件：支持 blob URL 转存到服务器
       withProps(ReactImagePlugin, {
         defaultBlockImage: true,
+        // 文件选择后直接上传服务器，避免先落本地 blob URL 再二次转存；
+        // 下载/在浏览器中打开都依赖稳定的站内资源地址。
+        handleUpload: (file: File) => {
+          const upload = (async () => {
+            try {
+              const url = await uploadAssetApi(file, props.meta.documentId);
+              return { url };
+            } catch (e) {
+              props.onShowError?.(formatUploadError(e));
+              throw e;
+            }
+          })();
+          return trackImageUpload(upload);
+        },
         // 判断图片是否需要转存：blob URL 是本地临时地址，需要上传到服务器
         needRehost: (url: string) => url.startsWith("blob:"),
         // 转存逻辑：下载 blob → 转为 File → 上传 → 返回服务器 URL
-        handleRehost: async (url: string) => {
-          try {
-            const res = await fetch(url);
-            const blob = await res.blob();
-            const file = new File([blob], "image.png", { type: blob.type });
-            const serverUrl = await uploadAssetApi(file, props.meta.documentId);
-            return { url: serverUrl };
-          } catch (e) {
-            props.onShowError?.(formatUploadError(e));
-            throw e;
-          }
+        handleRehost: (url: string) => {
+          const upload = (async () => {
+            try {
+              const res = await fetch(url);
+              const blob = await res.blob();
+              const file = new File([blob], "image.png", { type: blob.type });
+              const serverUrl = await uploadAssetApi(file, props.meta.documentId);
+              return { url: serverUrl };
+            } catch (e) {
+              props.onShowError?.(formatUploadError(e));
+              throw e;
+            }
+          })();
+          return trackImageUpload(upload);
         },
       }),
     ],
-    [editor, t, props.meta.documentId, props.onShowError],
+    [editor, t, props.meta.documentId, props.onShowError, trackImageUpload],
   );
 
   const readerChrome = Boolean(props.readerChrome);

@@ -5,7 +5,10 @@ import {
 } from "@nestjs/common";
 import { HealthController } from "../infra/config/health.controller.js";
 import { ServerSettingsController } from "../infra/config/server-settings.controller.js";
-import { AgentAttachmentsController } from "../modules/agent/controller/agent-attachments.controller.js";
+import {
+  AgentAttachmentsController,
+  AgentAttachmentShareController,
+} from "../modules/agent/controller/agent-attachments.controller.js";
 import { AgentChatController } from "../modules/agent/controller/agent-chat.controller.js";
 import { AgentConfigController } from "../modules/agent/controller/agent-config.controller.js";
 import { AgentInteractionController } from "../modules/agent/controller/agent-interaction.controller.js";
@@ -52,6 +55,7 @@ import { VisitorAuthMiddleware } from "./middleware/visitor-auth.middleware.js";
     BookmarksController,
     AssetsController,
     AgentAttachmentsController,
+    AgentAttachmentShareController,
     AgentConfigController,
     AgentSkillsController,
     AgentSessionController,

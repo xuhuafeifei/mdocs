@@ -69,6 +69,9 @@ export type AttachmentStore = {
     id: string;
   }): Promise<{ meta: AssetMeta; data: Uint8Array }>;
 
+  /** 按不可猜测的附件 id 读取（供短期签名分享链接使用，不校验 owner）。 */
+  readShared(input: { id: string }): Promise<{ meta: AssetMeta; data: Uint8Array }>;
+
   purgeExpiredStaging(ttlMs?: number): Promise<number>;
 };
 
@@ -152,6 +155,15 @@ export function createAttachmentStore(deps: {
     async read(input) {
       const row = findAgentAttachmentById(input.id);
       if (!row || row.owner_visitor_id !== input.visitorId) {
+        throw new Error("attachment_not_found");
+      }
+      const data = await readObject(deps.objectsDir, row.sha256);
+      return { meta: rowToMeta(row), data };
+    },
+
+    async readShared(input) {
+      const row = findAgentAttachmentById(input.id);
+      if (!row) {
         throw new Error("attachment_not_found");
       }
       const data = await readObject(deps.objectsDir, row.sha256);

@@ -46,6 +46,13 @@ describe("buildAssetResponseHeaders", () => {
     expect(html.contentDisposition).toContain("attachment");
   });
 
+  it("forces attachment for images when a download name is requested", () => {
+    const headers = buildAssetResponseHeaders(".png", "id.png", "截图.png");
+    expect(headers.contentType).toBe("application/octet-stream");
+    expect(headers.contentDisposition).toContain("attachment");
+    expect(headers.contentDisposition).toContain("filename*=UTF-8''");
+  });
+
   it("strips path and header characters from the download name", () => {
     const headers = buildAssetResponseHeaders(".zip", "id.zip", "../evil\r\n.zip");
     expect(headers.contentDisposition).toContain('filename="evil.zip"');

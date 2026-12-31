@@ -13,3 +13,6 @@ minimumReleaseAgeExclude:
   - "@fgbg/lobe-editor@1.0.0-fork.35"
   # lobe-editor@fork.35 拉起的传递依赖，发布未满 minimumReleaseAge
   - "ahooks"
+
+patchedDependencies:
+  '@xhff/lobe-editor@1.0.0-fork.47': patches/@xhff__lobe-editor@1.0.0-fork.47.patch

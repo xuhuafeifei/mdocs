@@ -12,6 +12,7 @@ import path from "node:path";
 import { Observable } from "rxjs";
 import { getConfig } from "../../infra/config";
 import { getMaxUploadBytes } from "../../infra/config/server-settings.js";
+import { visitorFromRequest, VisitorContext } from "../../nest/context/visitor.context.js";
 import { assetUploadError } from "./asset-upload-envelope.js";
 import { isAllowedAssetUpload } from "./asset-headers.js";
 
@@ -24,6 +25,7 @@ export class NestAssetUploadInterceptor implements NestInterceptor {
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = ctx.switchToHttp().getRequest<Request>();
     const res = ctx.switchToHttp().getResponse<Response>();
+    const visitor = visitorFromRequest(req);
     const cfg = getConfig();
     const upload = multer({
       storage: multer.diskStorage({
@@ -56,7 +58,11 @@ export class NestAssetUploadInterceptor implements NestInterceptor {
           );
           return;
         }
-        next.handle().subscribe(subscriber);
+        // multer 的完成回调发生在请求流事件里，可能已失去中间件创建的 ALS 上下文；
+        // 进入 controller 前恢复访客上下文，避免 @VisitorId() 报 no visitor。
+        VisitorContext.run(visitor, () => {
+          next.handle().subscribe(subscriber);
+        });
       });
     });
   }

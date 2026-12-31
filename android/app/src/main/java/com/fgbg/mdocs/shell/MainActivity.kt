@@ -187,11 +187,38 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun isDownloadableAsset(uri: Uri): Boolean {
+    private fun hasDownloadQuery(uri: Uri): Boolean {
+        val names = uri.queryParameterNames
+        return names.contains("download") || names.contains("name")
+    }
+
+    private fun isImageAsset(uri: Uri): Boolean {
         val path = uri.path ?: return false
         if (!path.contains("/api/assets/")) return false
         val ext = path.substringAfterLast('.', "").lowercase()
-        return ext !in IMAGE_EXT
+        return ext in IMAGE_EXT
+    }
+
+    private fun isBrowserOpenableAsset(uri: Uri): Boolean {
+        if (hasDownloadQuery(uri)) return false
+        val path = uri.path ?: return false
+        if (path.contains("/api/agent/attachments/share/")) return true
+        return isImageAsset(uri)
+    }
+
+    private fun isDownloadableAsset(uri: Uri): Boolean {
+        val path = uri.path ?: return false
+        if (path.contains("/api/agent/attachments/")) return true
+        if (!path.contains("/api/assets/")) return false
+        if (isImageAsset(uri)) return hasDownloadQuery(uri)
+        return true
+    }
+
+    private fun openExternal(uri: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+        }
     }
 
     private fun safeFileName(raw: String): String {
@@ -247,12 +274,16 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
             }
+            if (request.isForMainFrame && isBrowserOpenableAsset(uri)) {
+                openExternal(uri)
+                return true
+            }
             if (request.isForMainFrame && isDownloadableAsset(uri)) {
                 enqueueAssetDownload(uri.toString(), webView.settings.userAgentString, null, null)
                 return true
             }
             if (uri.host != null && uri.host != allowedHost) {
-                startActivity(Intent(Intent.ACTION_VIEW, uri))
+                openExternal(uri)
                 return true
             }
             return false
@@ -290,14 +321,13 @@ class MainActivity : AppCompatActivity() {
             popup.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(popupView: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url
-                    if (isDownloadableAsset(target)) {
+                    if (isBrowserOpenableAsset(target)) {
+                        openExternal(target)
+                    } else if (isDownloadableAsset(target)) {
                         enqueueAssetDownload(target.toString(), popupView.settings.userAgentString, null, null)
                     } else if (target.scheme == "http" || target.scheme == "https") {
                         if (target.host != null && target.host != allowedHost) {
-                            try {
-                                startActivity(Intent(Intent.ACTION_VIEW, target))
-                            } catch (_: ActivityNotFoundException) {
-                            }
+                            openExternal(target)
                         } else {
                             webView.loadUrl(target.toString())
                         }

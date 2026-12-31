@@ -26,6 +26,10 @@ import {
   getAttachmentStore,
 } from "../core/attachments/index.js";
 import {
+  signAgentAttachmentShareUrl,
+  verifyAgentAttachmentShare,
+} from "../core/attachments/share.js";
+import {
   cancelUserChoice,
   expireUserChoice,
   resolveUserChoice,
@@ -106,6 +110,32 @@ export async function readAgentAttachment(visitorId: string, idRaw: string) {
   if (!id) agentBadRequest("id is required");
   try {
     return await getAttachmentStore().read({ visitorId, id });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg === "attachment_not_found") agentNotFound(msg);
+    throw err;
+  }
+}
+
+export async function createAgentAttachmentShareUrl(
+  visitorId: string,
+  idRaw: string,
+) {
+  const { meta } = await readAgentAttachment(visitorId, idRaw);
+  return { url: signAgentAttachmentShareUrl(meta.id) };
+}
+
+export async function readSharedAgentAttachment(
+  idRaw: string,
+  expRaw: string | undefined,
+  sigRaw: string | undefined,
+) {
+  const id = idRaw.trim();
+  if (!id || !verifyAgentAttachmentShare(id, expRaw, sigRaw)) {
+    agentNotFound("attachment_not_found");
+  }
+  try {
+    return await getAttachmentStore().readShared({ id });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg === "attachment_not_found") agentNotFound(msg);

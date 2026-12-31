@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { IEditor } from "@lobehub/editor";
 import { getDocumentTaskQueue } from "../documentTaskQueue";
 import { deleteDraft, draftPresenceGeneration, getDraft, subscribeDraftPresence, upsertContentDraft } from "../../storage/drafts";
+import { hasBlobMediaUrl } from "../mediaActions";
 
 interface UseAutoSaveOptions {
   editor: IEditor | null;
@@ -28,6 +29,8 @@ interface UseAutoSaveOptions {
   };
   /** 打开这篇时父组件已经知道有没有未发布草稿，避免第一帧闪「已发布」 */
   seedDraftExists?: boolean;
+  /** 写草稿前等待进行中的图片上传，避免把临时 blob URL 落盘 */
+  beforeSave?: () => Promise<void>;
   /**
    * 正文真正变化时交出当前 Lexical JSON。
    * 只写入调用方的 ref，不要在这里 setState——挂载中改 initialContent 会让 onInit 再 setDocument。
@@ -63,6 +66,7 @@ export function useAutoSave({
   localBaseCommitIdAtEditStart,
   snapshotMeta,
   seedDraftExists = false,
+  beforeSave,
   onLiveJson,
 }: UseAutoSaveOptions) {
   // ---- 状态：内容是否有未保存的变更 ----
@@ -114,6 +118,8 @@ export function useAutoSave({
   snapshotMetaRef.current = snapshotMeta;
   const onLiveJsonRef = useRef(onLiveJson);
   onLiveJsonRef.current = onLiveJson;
+  const beforeSaveRef = useRef(beforeSave);
+  beforeSaveRef.current = beforeSave;
 
   /**
    * 执行实际保存：将当前编辑器内容序列化为 JSON 写入 IndexedDB。
@@ -132,9 +138,16 @@ export function useAutoSave({
       console.log("[useAutoSave] performSave blocked: lastContentRef is empty");
       return;
     }
+    if (beforeSaveRef.current) {
+      await beforeSaveRef.current();
+    }
     // 将编辑器当前内容序列化为 Lexical JSON 字符串
     const jsonContent = safeGetJsonString(editor);
     if (jsonContent == null) return;
+    if (hasBlobMediaUrl(jsonContent)) {
+      console.log("[useAutoSave] performSave blocked: temporary blob media URL present");
+      return;
+    }
     // 空 root / 仅空段落：绝不写成草稿，避免助手 pull 中间态把正文「毛都没了」
     try {
       const parsed = JSON.parse(jsonContent) as { root?: { children?: unknown[] } };

@@ -7,8 +7,8 @@ use url::Url;
 
 mod url_util;
 use url_util::{
-    clipboard_doc_target, is_downloadable_asset, is_shell_setup_url, normalize_server_url,
-    origin_key, same_doc_target,
+    clipboard_doc_target, is_browser_openable_asset, is_downloadable_asset,
+    is_shell_setup_url, normalize_server_url, origin_key, same_doc_target,
 };
 
 struct ShellState {
@@ -172,6 +172,16 @@ fn refresh(app: &AppHandle) {
     }
 }
 
+fn open_current_in_browser(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        if let Ok(url) = window.url() {
+            if url.scheme() == "http" || url.scheme() == "https" {
+                open_in_browser(url.as_str());
+            }
+        }
+    }
+}
+
 fn attach_window_handlers(window: &WebviewWindow) {
     let w = window.clone();
     let _ = window.on_window_event(move |event| {
@@ -217,6 +227,14 @@ pub fn run() {
                             .lock()
                             .ok()
                             .and_then(|g| g.clone());
+                        // 图片资源的新窗口请求（编辑器「在浏览器中打开」）：
+                        // 直接交给系统浏览器，避免占掉主 WebView。
+                        if is_browser_openable_asset(&url)
+                            && navigation_allowed(&url, server.as_deref())
+                        {
+                            open_in_browser(url.as_str());
+                            return NewWindowResponse::Deny;
+                        }
                         if is_downloadable_asset(&url) && navigation_allowed(&url, server.as_deref())
                         {
                             #[cfg(target_os = "windows")]
@@ -298,6 +316,7 @@ pub fn run() {
                 let app_menu = SubmenuBuilder::new(app, "mdocs")
                     .text("change-server", "更换服务器")
                     .text("refresh", "刷新")
+                    .text("open-in-browser", "在浏览器中打开")
                     .separator()
                     .quit()
                     .build()?;
@@ -321,6 +340,7 @@ pub fn run() {
                 let menu = MenuBuilder::new(app)
                     .text("change-server", "更换服务器")
                     .text("refresh", "刷新")
+                    .text("open-in-browser", "在浏览器中打开")
                     .build()?;
                 window.set_menu(menu)?;
             }
@@ -330,6 +350,7 @@ pub fn run() {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "change-server" => go_setup(app),
             "refresh" => refresh(app),
+            "open-in-browser" => open_current_in_browser(app),
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![save_server_url, saved_server_url])
