@@ -26,7 +26,7 @@ export type MdocsUpdateSource = keyof typeof MDOCS_UPDATE_SOURCES;
 export const MDOCS_UPDATE_REGISTRY = MDOCS_UPDATE_SOURCES.taobao;
 
 /** 写死：要升级的包名 */
-export const MDOCS_UPDATE_PACKAGE = "@fgbg/mdocs";
+export const MDOCS_UPDATE_PACKAGE = "@xhff/mdocs";
 
 export type SelfUpdateOptions = {
   /** 预置源：taobao（默认）| npm | npmmirror | official */
@@ -91,7 +91,7 @@ function readPackageJson(pkgRoot: string): PackageJson {
 function assertNotDevWorkspace(pkgRoot: string): void {
   if (fs.existsSync(path.join(pkgRoot, "src", "server"))) {
     fail(
-      "当前看起来是开发仓库（存在 src/server），拒绝原地覆盖。请在全局安装的 mdocs 上执行：npm install -g @fgbg/mdocs 之后再 mdocs update",
+      "当前看起来是开发仓库（存在 src/server），拒绝原地覆盖。请在全局安装的 mdocs 上执行：npm install -g @xhff/mdocs 之后再 mdocs update",
       2,
     );
   }
@@ -219,7 +219,7 @@ function npmInstallProd(pkgRoot: string, registry: string): {
 }
 
 /**
- * 别名包 `@lobehub/editor → npm:@fgbg/lobe-editor@…` 在残留 node_modules /
+ * 别名包 `@lobehub/editor → npm:@xhff/lobe-editor@…` 在残留 node_modules /
  * 陈旧 packument 下，npm arborist 会抛 `reading 'matches'` 或 ETARGET。
  * 用空 cache 单独 pack 目标版本，再落到 node_modules/@lobehub/editor。
  */

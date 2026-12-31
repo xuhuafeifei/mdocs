@@ -41,7 +41,7 @@ function printUsage(): void {
       "",
       "Notes:",
       "  version also accepts -v / --version.",
-      "  update upgrades @fgbg/mdocs in-place (keeps node_modules, then npm install + rebuild natives).",
+      "  update upgrades @xhff/mdocs in-place (keeps node_modules, then npm install + rebuild natives).",
       "  update default --source=taobao (https://registry.npmmirror.com);",
       "  use --source npm for registry.npmjs.org, or --registry <url> for a custom registry.",
       "  visitor list defaults to --active (only enabled visitors).",

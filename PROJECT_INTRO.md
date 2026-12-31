@@ -109,9 +109,9 @@ $$
 
 ### 1. 安装
 ```bash
-npm install -g @fgbg/mdocs
+npm install -g @xhff/mdocs
 # 或
-pnpm add -g @fgbg/mdocs
+pnpm add -g @xhff/mdocs
 ```
 
 ### 2. 启动服务

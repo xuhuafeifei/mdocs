@@ -52,4 +52,4 @@ npx tauri build --bundles app
 | | |
 |--|--|
 | 改这里 | 只影响桌面壳 |
-| `pnpm build` / `@fgbg/mdocs` | **不受影响**（npm `files` 不含 `desktop/`） |
+| `pnpm build` / `@xhff/mdocs` | **不受影响**（npm `files` 不含 `desktop/`） |

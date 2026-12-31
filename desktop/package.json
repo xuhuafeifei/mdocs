@@ -2,7 +2,7 @@
   "name": "mdocs-desktop",
   "private": true,
   "version": "1.0.0",
-  "description": "mdocs desktop WebView shell (not part of @fgbg/mdocs)",
+  "description": "mdocs desktop WebView shell (not part of @xhff/mdocs)",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",

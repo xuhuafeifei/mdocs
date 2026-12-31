@@ -2,7 +2,7 @@ import type { LanguageInput } from "shiki/types";
 
 /**
  * Shiki language whitelist for mdocs web build.
- * Keep in sync with @fgbg/lobe-editor `supported-shiki-languages.ts`.
+ * Keep in sync with @xhff/lobe-editor `supported-shiki-languages.ts`.
  */
 export type SupportedLanguageInfo = {
   aliases?: string[];

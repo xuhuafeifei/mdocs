@@ -34,4 +34,4 @@ cd android
 | | |
 |--|--|
 | 改这里 | 只影响 APK |
-| `pnpm build` / `@fgbg/mdocs` | **不受影响**（npm `files` 不含 `android/`） |
+| `pnpm build` / `@xhff/mdocs` | **不受影响**（npm `files` 不含 `android/`） |

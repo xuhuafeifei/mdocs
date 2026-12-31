@@ -225,7 +225,7 @@ async function getEmbeddingContext(): Promise<EmbeddingContext | null> {
       if (missing) {
         log.warn(
           "semantic search disabled: dependency node-llama-cpp is not installed under this mdocs package. " +
-            "Re-run a full install (e.g. npm install -g @fgbg/mdocs@latest) or in the package root: npm install node-llama-cpp@3.22.1 --omit=dev. " +
+            "Re-run a full install (e.g. npm install -g @xhff/mdocs@latest) or in the package root: npm install node-llama-cpp@3.22.1 --omit=dev. " +
             "Keyword FTS search still works. (%s)",
           msg,
         );

@@ -2,7 +2,7 @@
 
 **专门为 Markdown 设计的 Agent 工作台。**
 
-[文档站点](https://xuhuafeifei.github.io/mdocs-site/) · [GitHub](https://github.com/xuhuafeifei/mdocs) · [npm `@fgbg/mdocs`](https://www.npmjs.com/package/@fgbg/mdocs) · 当前版本 **3.1.16**
+[文档站点](https://xuhuafeifei.github.io/mdocs-site/) · [GitHub](https://github.com/xuhuafeifei/mdocs) · [npm `@xhff/mdocs`](https://www.npmjs.com/package/@xhff/mdocs) · 当前版本 **3.1.16**
 
 ## 为什么选 mdocs
 
@@ -17,7 +17,7 @@
 ## 快速开始
 
 ```bash
-npm install -g @fgbg/mdocs
+npm install -g @xhff/mdocs
 mdocs
 # 浏览器打开 http://localhost:4000
 ```
@@ -25,7 +25,7 @@ mdocs
 临时体验：
 
 ```bash
-npx @fgbg/mdocs
+npx @xhff/mdocs
 ```
 
 需要 **Node.js 22+**。更细的安装见 [文档 · 安装](https://xuhuafeifei.github.io/mdocs-site/docs/getting-started/installation.html)。

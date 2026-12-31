@@ -33,8 +33,8 @@ importers:
         specifier: 0.42.0
         version: 0.42.0
       '@lobehub/editor':
-        specifier: npm:@fgbg/lobe-editor@1.0.0-fork.47
-        version: '@fgbg/lobe-editor@1.0.0-fork.47(@lobehub/ui@5.10.0)(@types/mdast@4.0.4)(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(markmap-common@0.18.9)(micromark-util-types@2.0.2)(micromark@4.0.2)(motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(unified@11.0.5)'
+        specifier: npm:@xhff/lobe-editor@1.0.0-fork.47
+        version: '@xhff/lobe-editor@1.0.0-fork.47(@lobehub/ui@5.10.0)(@types/mdast@4.0.4)(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(markmap-common@0.18.9)(micromark-util-types@2.0.2)(micromark@4.0.2)(motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(unified@11.0.5)'
       '@lobehub/ui':
         specifier: ^5.0.0
         version: 5.10.0(@lobehub/fluent-emoji@4.1.0(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(@lobehub/icons@5.6.0)(@types/mdast@4.0.4)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(micromark-util-types@2.0.2)(micromark@4.0.2)(motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -959,15 +959,6 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
-
-  '@fgbg/lobe-editor@1.0.0-fork.47':
-    resolution: {integrity: sha512-SyNQrW/VrYve9kzfhml8QfRZld+ZfKhecmdtgbkjyKLmFnNfITaW1y5TCrozPjE/y0jGOGUZL7DxUhWrsNt4cA==}
-    peerDependencies:
-      '@lobehub/ui': ^5.0.0
-      antd: ^6.1.1
-      motion: ^12.0.0
-      react: ^19.0.0
-      react-dom: ^19.0.0
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -2606,6 +2597,15 @@ packages:
   '@vscode/markdown-it-katex@1.1.2':
     resolution: {integrity: sha512-+4IIv5PgrmhKvW/3LpkpkGg257OViEhXkOOgCyj5KMsjsOfnRXkni8XAuuF9Ui5p3B8WnUovlDXAQNb8RJ/RaQ==}
 
+  '@xhff/lobe-editor@1.0.0-fork.47':
+    resolution: {integrity: sha512-pNmao2392/G+4XG+xwhel64RmXVwjYUGs6clSwWm9O7hWtiHkCTeKoAbt79eg8PLyfmlI1vnqVWVDMRUf7NvAQ==}
+    peerDependencies:
+      '@lobehub/ui': ^5.0.0
+      antd: ^6.1.1
+      motion: ^12.0.0
+      react: ^19.0.0
+      react-dom: ^19.0.0
+
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
     engines: {node: '>= 0.6'}
@@ -4113,9 +4113,11 @@ packages:
 
   markmap-common@0.18.9:
     resolution: {integrity: sha512-MV2HQO7IGIm3jWEJXSG8vmdpqf4WIDXcEyAEN52lrWR1qD53Zg5l81JwjXoZ2l0rY5mofKYqUFlmdM2fqTGMVg==}
+    deprecated: Replaced by @markmap/* in 1.0.0. See https://markmap.js.org/docs/migration
 
   markmap-html-parser@0.18.11:
     resolution: {integrity: sha512-+kC5C4sCGntGUhGvTa5VIb5rtM75cSy/VCy3tzZoNAcn2qZGdgYvljN0WvjsOzrEzp+V6XKgwzO0u2TdzNAiOg==}
+    deprecated: Replaced by @markmap/* in 1.0.0. See https://markmap.js.org/docs/migration
     peerDependencies:
       markmap-common: '*'
 
@@ -6697,71 +6699,6 @@ snapshots:
 
   '@exodus/bytes@1.15.0': {}
 
-  '@fgbg/lobe-editor@1.0.0-fork.47(@lobehub/ui@5.10.0)(@types/mdast@4.0.4)(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(markmap-common@0.18.9)(micromark-util-types@2.0.2)(micromark@4.0.2)(motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(unified@11.0.5)':
-    dependencies:
-      '@floating-ui/dom': 1.8.0
-      '@floating-ui/react': 0.27.20(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      '@lexical/clipboard': 0.42.0
-      '@lexical/code-core': 0.42.0
-      '@lexical/dragon': 0.42.0
-      '@lexical/headless': 0.42.0
-      '@lexical/history': 0.42.0
-      '@lexical/link': 0.42.0
-      '@lexical/list': 0.42.0
-      '@lexical/rich-text': 0.42.0
-      '@lexical/selection': 0.42.0
-      '@lexical/table': 0.42.0
-      '@lexical/utils': 0.42.0
-      '@lobehub/ui': 5.10.0(@lobehub/fluent-emoji@4.1.0(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(@lobehub/icons@5.6.0)(@types/mdast@4.0.4)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(micromark-util-types@2.0.2)(micromark@4.0.2)(motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      '@meta2d/activity-diagram': 1.0.1(@meta2d/core@1.1.33)
-      '@meta2d/chart-diagram': 1.0.26(@meta2d/core@1.1.33)
-      '@meta2d/class-diagram': 1.0.2(@meta2d/core@1.1.33)
-      '@meta2d/core': 1.1.33
-      '@meta2d/flow-diagram': 1.0.2(@meta2d/core@1.1.33)
-      '@meta2d/form-diagram': 1.0.32(@meta2d/core@1.1.33)
-      '@meta2d/fta-diagram': 1.0.1(@meta2d/core@1.1.33)
-      '@meta2d/le5le-charts': 1.0.6(@meta2d/core@1.1.33)
-      '@meta2d/sequence-diagram': 1.0.1(@meta2d/core@1.1.33)
-      '@shikijs/core': 3.23.0
-      '@shikijs/engine-javascript': 3.23.0
-      '@shikijs/langs': 3.23.0
-      ahooks: 3.11.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      antd: 6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      antd-style: 4.1.0(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      canvas2svg: 1.0.16
-      debug: 4.4.3
-      es-toolkit: 1.53.0
-      eventemitter3: 5.0.4
-      fuse.js: 7.5.0
-      katex: 0.16.47
-      lexical: 0.42.0
-      lucide-react: 0.562.0(react@19.2.5)
-      markmap-lib: 0.18.12(markmap-common@0.18.9)
-      markmap-view: 0.18.12(markmap-common@0.18.9)
-      mermaid: 11.16.1
-      motion: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      polished: 4.3.1
-      re-resizable: 6.11.2(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
-      react: 19.2.5
-      react-dom: 19.2.5(react@19.2.5)
-      react-error-boundary: 6.1.6(@types/react@19.2.14)(react@19.2.5)
-      react-merge-refs: 3.0.2(react@19.2.5)
-      remark-cjk-friendly: 1.2.3(@types/mdast@4.0.4)(micromark-util-types@2.0.2)(micromark@4.0.2)(unified@11.0.5)
-      remark-supersub: 1.0.0
-      shiki: 3.23.0
-      ts-key-enum: 3.0.13
-      use-merge-value: 1.2.0(react@19.2.5)
-    transitivePeerDependencies:
-      - '@types/mdast'
-      - '@types/react'
-      - bufferutil
-      - markmap-common
-      - micromark
-      - micromark-util-types
-      - supports-color
-      - unified
-      - utf-8-validate
-
   '@floating-ui/core@1.8.0':
     dependencies:
       '@floating-ui/utils': 0.2.12
@@ -8573,6 +8510,71 @@ snapshots:
   '@vscode/markdown-it-katex@1.1.2':
     dependencies:
       katex: 0.16.47
+
+  '@xhff/lobe-editor@1.0.0-fork.47(@lobehub/ui@5.10.0)(@types/mdast@4.0.4)(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(markmap-common@0.18.9)(micromark-util-types@2.0.2)(micromark@4.0.2)(motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(unified@11.0.5)':
+    dependencies:
+      '@floating-ui/dom': 1.8.0
+      '@floating-ui/react': 0.27.20(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@lexical/clipboard': 0.42.0
+      '@lexical/code-core': 0.42.0
+      '@lexical/dragon': 0.42.0
+      '@lexical/headless': 0.42.0
+      '@lexical/history': 0.42.0
+      '@lexical/link': 0.42.0
+      '@lexical/list': 0.42.0
+      '@lexical/rich-text': 0.42.0
+      '@lexical/selection': 0.42.0
+      '@lexical/table': 0.42.0
+      '@lexical/utils': 0.42.0
+      '@lobehub/ui': 5.10.0(@lobehub/fluent-emoji@4.1.0(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(@lobehub/icons@5.6.0)(@types/mdast@4.0.4)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(micromark-util-types@2.0.2)(micromark@4.0.2)(motion@12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@meta2d/activity-diagram': 1.0.1(@meta2d/core@1.1.33)
+      '@meta2d/chart-diagram': 1.0.26(@meta2d/core@1.1.33)
+      '@meta2d/class-diagram': 1.0.2(@meta2d/core@1.1.33)
+      '@meta2d/core': 1.1.33
+      '@meta2d/flow-diagram': 1.0.2(@meta2d/core@1.1.33)
+      '@meta2d/form-diagram': 1.0.32(@meta2d/core@1.1.33)
+      '@meta2d/fta-diagram': 1.0.1(@meta2d/core@1.1.33)
+      '@meta2d/le5le-charts': 1.0.6(@meta2d/core@1.1.33)
+      '@meta2d/sequence-diagram': 1.0.1(@meta2d/core@1.1.33)
+      '@shikijs/core': 3.23.0
+      '@shikijs/engine-javascript': 3.23.0
+      '@shikijs/langs': 3.23.0
+      ahooks: 3.11.0(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      antd: 6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      antd-style: 4.1.0(@types/react@19.2.14)(antd@6.3.7(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      canvas2svg: 1.0.16
+      debug: 4.4.3
+      es-toolkit: 1.53.0
+      eventemitter3: 5.0.4
+      fuse.js: 7.5.0
+      katex: 0.16.47
+      lexical: 0.42.0
+      lucide-react: 0.562.0(react@19.2.5)
+      markmap-lib: 0.18.12(markmap-common@0.18.9)
+      markmap-view: 0.18.12(markmap-common@0.18.9)
+      mermaid: 11.16.1
+      motion: 12.38.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      polished: 4.3.1
+      re-resizable: 6.11.2(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      react: 19.2.5
+      react-dom: 19.2.5(react@19.2.5)
+      react-error-boundary: 6.1.6(@types/react@19.2.14)(react@19.2.5)
+      react-merge-refs: 3.0.2(react@19.2.5)
+      remark-cjk-friendly: 1.2.3(@types/mdast@4.0.4)(micromark-util-types@2.0.2)(micromark@4.0.2)(unified@11.0.5)
+      remark-supersub: 1.0.0
+      shiki: 3.23.0
+      ts-key-enum: 3.0.13
+      use-merge-value: 1.2.0(react@19.2.5)
+    transitivePeerDependencies:
+      - '@types/mdast'
+      - '@types/react'
+      - bufferutil
+      - markmap-common
+      - micromark
+      - micromark-util-types
+      - supports-color
+      - unified
+      - utf-8-validate
 
   accepts@2.0.0:
     dependencies:

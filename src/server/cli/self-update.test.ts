@@ -17,7 +17,7 @@ describe("self-update constants", () => {
     expect(MDOCS_UPDATE_REGISTRY).toBe("https://registry.npmmirror.com");
     expect(MDOCS_UPDATE_SOURCES.taobao).toBe(MDOCS_UPDATE_REGISTRY);
     expect(MDOCS_UPDATE_SOURCES.npm).toBe("https://registry.npmjs.org");
-    expect(MDOCS_UPDATE_PACKAGE).toBe("@fgbg/mdocs");
+    expect(MDOCS_UPDATE_PACKAGE).toBe("@xhff/mdocs");
   });
 });
 
